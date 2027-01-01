@@ -187,7 +187,7 @@ class DeepSeekClient:
         self.base_url = (
             os.getenv("DEEPSEEK_BASE_URL") or settings.get("base_url") or "https://api.deepseek.com"
         ).rstrip("/")
-        self.model = os.getenv("DEEPSEEK_MODEL") or settings.get("model") or "deepseek-chat"
+        self.model = os.getenv("DEEPSEEK_MODEL") or settings.get("model") or "deepseek-flash"
         self.timeout = float(settings.get("timeout_seconds", 90))
         self.max_tokens = int(settings.get("max_tokens", 2400))
         self.temperature = float(settings.get("temperature", 0.2))

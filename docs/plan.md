@@ -8,7 +8,7 @@
 
 - **采集**：Python `requests` + `BeautifulSoup` + `xml.etree`，每个信源独立线程、独立异常隔离。
 - **存储**：单个 SQLite 文件 `data/news.db`，保留 30 天；另输出静态 JSON 和站点文件。
-- **AI**：DeepSeek `deepseek-chat`，OpenAI 兼容的 `/chat/completions`，JSON 模式；批处理、缓存、每轮限额，校验失败自动降级为规则摘要。
+- **AI**：DeepSeek `deepseek-flash`，OpenAI 兼容的 `/chat/completions`，JSON 模式；批处理、缓存、每轮限额，校验失败自动降级为规则摘要。
 - **看板**：原生 HTML/CSS/JS，无框架、无构建步骤；`site/data.json` 驱动。
 - **服务**：仅本地预览用 FastAPI 提供只读 API + 静态文件；线上纯静态，不需要常驻服务器。
 - **推送**：企业微信群机器人 Webhook，Markdown，按 UTF-8 字节限制分页/截断。

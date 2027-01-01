@@ -84,6 +84,22 @@ $env:PYTHONIOENCODING='utf-8'
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
+### 没有 DeepSeek API Key 怎么办
+
+**没有 Key 也可以正常使用。** 看板已上线并按北京时间 09:00 / 21:00 自动更新，未配置 `DEEPSEEK_API_KEY` 时会自动使用规则摘要：每条资讯仍有核心事实、方向、行业/板块、个股关联、逻辑、强度、置信度与风险，只是不调用大模型，页面会明确标注“规则摘要模式”。
+
+如果希望启用 AI 深度解读，需要自己注册 DeepSeek 开放平台账号并创建 API Key：
+
+1. 打开 https://platform.deepseek.com ，按页面提示注册/登录（这是 DeepSeek 官方平台，账号与充值只有你本人能操作）。
+2. 按平台页面提示完成所需认证，并在账户余额页面确认是否有可用余额。DeepSeek API 是按量计费的付费服务，不承诺免费额度；是否赠送、最低充值金额、支付方式和最新单价以平台页面为准，不会自动续费。
+3. 打开 https://platform.deepseek.com/api_keys ，点击 **创建 API key**，名称可填 `a-share-briefing`；创建后立即复制保存（完整 Key 通常只显示一次）。
+4. 回到 GitHub 仓库的 **Settings → Secrets and variables → Actions → Secrets → New repository secret**，Name 填 `DEEPSEEK_API_KEY`，Secret 粘贴刚才的 Key，点击 **Add secret**。不要发到聊天、Issue 或截图里。
+5. 打开仓库 **Actions → Update finance dashboard → Run workflow**，`mode=auto`、`push=false` 先测试 AI 解读；成功后看板“解读覆盖”会出现 AI 条数。
+
+按当前项目的限额（每轮最多 40 条、批大小 4、最多 10 批）和官方 `deepseek-flash` 按量价格，费用通常很低，但实际以你的行情、输入输出长度和平台账单为准。模型名默认已设为当前官方文档列出的 `deepseek-flash`；如果 DeepSeek 以后调整模型名，在仓库 **Settings → Secrets and variables → Actions → Variables** 新增或修改 `DEEPSEEK_MODEL` 即可，无需改代码。
+
+**如果不想付费**：可以继续使用现在的规则摘要模式，或以后换用其他提供免费试用的 OpenAI 兼容服务——需要该服务提供一个 API Key；在仓库 **Variables** 设置 `DEEPSEEK_BASE_URL` 为该服务的接口地址（不要带 `/chat/completions`）、`DEEPSEEK_MODEL` 为对应模型名，并在 **Secrets** 填 `DEEPSEEK_API_KEY`。不同服务对 JSON 模式的兼容性不同，是否免费、额度和稳定性由该服务决定；推荐先用 `push=false` 测试，不合用时再换回规则模式。
+
 ### 本地配置 DeepSeek（可选）
 
 复制 `.env.example` 为 `.env`，填入：
@@ -91,7 +107,7 @@ $env:PYTHONIOENCODING='utf-8'
 ```dotenv
 DEEPSEEK_API_KEY=你的Key
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_MODEL=deepseek-flash
 WECOM_WEBHOOK_URL=你的企业微信群机器人Webhook
 DASHBOARD_URL=http://127.0.0.1:8000
 ```
@@ -141,7 +157,7 @@ DASHBOARD_URL=http://127.0.0.1:8000
 | Variable 名称 | 值 | 说明 |
 |---|---|---|
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | 不填默认就是官方地址 |
-| `DEEPSEEK_MODEL` | `deepseek-chat` | 不填默认就是该模型 |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | 不填默认就是该模型；DeepSeek 以后改模型名时可在这里覆盖 |
 | `DASHBOARD_URL` | `https://<用户名>.github.io/<仓库名>/` | 推送里的看板链接；不填会按 GitHub Pages 规则自动推导；以后绑定自定义域名/Cloudflare 镜像时改成公网地址 |
 | `ENABLE_CLOUDFLARE_PAGES` | `true` | 只有启用 Cloudflare 镜像时才填，见下文 |
 
