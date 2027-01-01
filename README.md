@@ -7,18 +7,26 @@
 ![桌面端预览](docs/preview-desktop.png)
 ![移动端预览](docs/preview-mobile.png)
 
-## 当前交付状态（如实说明）
+## 当前上线状态（2027-01-02 01:17 北京时间）
+
+- **公开看板（可直接分享给电脑/手机）**：https://beandarryl379.github.io/a-share-briefing/
+- **GitHub 仓库**：https://github.com/beandarryl379/a-share-briefing
+- **定时与部署**：GitHub Actions 工作流 `Update finance dashboard` 已手动运行成功（run id `53171862829`），定时为 UTC `0 1,13 * * *`（北京时间 09:00 / 21:00）；GitHub Pages 已开启，Source 为 GitHub Actions；本次数据提交 `795239d`，部署后公网桌面 1440px 与手机 390px 均真实渲染成功、无横向溢出、控制台无报错。
+- **AI 状态**：尚未配置 `DEEPSEEK_API_KEY`，当前 `ai_count=0`、179 条全部为规则摘要；代码与测试已完整接入 DeepSeek，配置 Secret 后自动切换。
+- **微信推送状态**：尚未配置 `WECOM_WEBHOOK_URL`，本次手动触发 `push=false`，没有真实微信推送；配置 Secret 后定时任务才会自动推送。
+
+## 阶段交付状态（如实说明）
 
 | 项目 | 状态 |
 |---|---|
-| 阶段 1 数据采集、去重、规则解读、静态看板 | ✅ 本地真实抓取并跑通：最新全量重跑生成 176 条事件（189 篇窗口内资讯）；22 个配置信源中 17 个启用（14 个成功、1 个暂无新内容、2 个因 robots.txt 限制失败），另 5 个因合规或稳定性原因已停用 |
+| 阶段 1 数据采集、去重、规则解读、静态看板 | ✅ 本地与公网均真实抓取并跑通：本次线上全量运行生成 179 条事件/分析（189 篇窗口内资讯）；22 个配置信源中 17 个启用（14 个成功、1 个暂无新内容、2 个因 robots.txt 限制失败），另 5 个因合规或稳定性原因已停用 |
 | 阶段 2 DeepSeek 接入 | ✅ 代码与单元测试完成（批处理、严格 JSON 校验、缓存、限额、失败降级）；⚠️ 尚无真实 Key，未做线上调用实测 |
-| 阶段 3 定时任务 + 推送 + 公网部署 | ✅ Actions 工作流、WeCom 推送代码、Pages/Cloudflare 文档已完成；⚠️ 当前环境没有 GitHub 授权、DeepSeek Key、WeCom Webhook，因此尚未创建仓库、尚未真正上线，也没有真实微信推送 |
-| 阶段 4 优化 | ✅ 桌面/移动端 31 项浏览器自动检查通过；待上线后用真实新闻质量继续调优 |
+| 阶段 3 定时任务 + 推送 + 公网部署 | ✅ 仓库、Actions 定时工作流、GitHub Pages 公网部署均已完成并成功运行；WeCom 推送代码与测试完成；⚠️ 尚无 DeepSeek Key 与 WeCom Webhook，因此规则模式在线、AI 与真实微信推送待配置 |
+| 阶段 4 优化 | ✅ 桌面/移动端 31 项本地浏览器自动检查通过；公网桌面/手机渲染与无溢出验证通过；待配置密钥后用真实 AI 输出继续调优 |
 
 **当前已验证结果**：`pytest -q` 37 项全部通过；无头 Chrome 桌面与移动端检查 31 项全部通过；本地站点控制台无报错。以上为规则摘要模式下的离线/真实数据混合验证；真实 DeepSeek 与真实微信推送待配置密钥后验收。
 
-**未完成项（需要你的账号/密钥）**：GitHub 仓库创建与推送、配置 Secrets、开启 Pages、真实 DeepSeek 调用、真实企业微信推送。下文给出精确到点击路径的操作步骤。
+**未完成项（只差你的密钥配置）**：在 GitHub 仓库填入 `DEEPSEEK_API_KEY` 和 `WECOM_WEBHOOK_URL`，然后手动或等待定时任务运行，验证真实 DeepSeek 调用和企业微信推送。下文给出精确到按钮路径的操作步骤；配置后不需要改代码。
 
 ## 功能一览
 
@@ -96,7 +104,7 @@ DASHBOARD_URL=http://127.0.0.1:8000
 
 ## 部署到公网（GitHub Pages，免费）
 
-> 我没有你的 GitHub 授权，以下操作需要你本人完成。全程网页/桌面客户端点击，不需要写代码。完成后把仓库地址发我，我可继续帮你排查 Actions 日志。
+> **当前项目已完成部署，无需重复操作。** 实际看板：https://beandarryl379.github.io/a-share-briefing/ 。以下步骤用于重建、迁移或改为部署到你自己的 GitHub 账号；当前仓库已发布，第 1 步已完成，第 2 步已开启，可直接从第 3 步配置密钥开始。全程网页/桌面客户端点击，不需要写代码。
 
 ### 第 1 步：把代码放进 GitHub 仓库
 
@@ -148,7 +156,13 @@ DASHBOARD_URL=http://127.0.0.1:8000
 5. 点击绿色 **Run workflow**。
 6. 等待页面出现这次运行记录：`update` 任务绿色 → `deploy` 任务绿色；总耗时第一次通常 3–10 分钟（AI 处理时更久）。
 
-成功后打开：
+当前仓库已成功运行过，实际地址为：
+
+```text
+https://beandarryl379.github.io/a-share-briefing/
+```
+
+如果你把仓库改名或迁移到自己的账号，成功后打开：
 
 ```text
 https://<你的用户名>.github.io/<仓库名>/
@@ -294,8 +308,8 @@ GitHub Pages 在国内部分网络/地区可能较慢或间歇不可用。可选
 
 ## 验收清单映射
 
-1. 公网链接：按“部署到公网”操作后得到 `https://<用户名>.github.io/<仓库名>/`，电脑/手机均可打开、可分享；当前因无 GitHub 授权尚未生成真实链接。
-2. 每天 09:00/21:00 更新 + 微信摘要：Actions cron 已配置；WeCom 推送代码与测试已完成；需配置 GitHub 仓库写权限 + 两个 Secrets 后生效。
+1. 公网链接：已上线并在公网实测 `https://beandarryl379.github.io/a-share-briefing/`，桌面 1440px 与手机 390px 均可打开、真实渲染、可分享；公开只读，不展示密钥。
+2. 每天 09:00/21:00 更新 + 微信摘要：Actions cron `0 1,13 * * *` 已随默认分支生效，并已手动运行成功一次；WeCom 推送代码与测试已完成；仍需配置 `WECOM_WEBHOOK_URL`（以及启用 AI 的 `DEEPSEEK_API_KEY`）才能收到真实推送。
 3. 每条资讯核心事实与行业/板块/个股解读：已实现；无明确个股显示“未明确对应个股”；测试与真实数据审计覆盖 AI 编造代码拦截、本地表回填、全称子串/歧义名称/数据来源名误关联拦截。
 4. 行业、板块、个股、关键词筛选与搜索：已实现，移动端折叠筛选面板；浏览器自动检查通过。
 5. 更新时间、来源链接、免责声明：看板页头/页脚、卡片详情与推送均包含。
@@ -304,10 +318,10 @@ GitHub Pages 在国内部分网络/地区可能较慢或间歇不可用。可选
 
 ## 我需要你配合的最小事项
 
-我无法代替你登录 GitHub、创建企业微信群机器人或替你保存私人密钥。要让项目真正上线并收到推送，请完成：
+仓库与看板已经上线。我无法代替你登录企业微信后台创建机器人或替你保存私人密钥。要验证真实 AI 解读与微信推送，只剩以下操作：
 
-1. 按上文把项目发布到一个公开 GitHub 仓库（或把仓库地址/授权方式告诉我）。
-2. 在仓库 Actions Secrets 填入 `DEEPSEEK_API_KEY` 与 `WECOM_WEBHOOK_URL`（不需要把密钥发在聊天里）。
-3. 按上文触发一次工作流，把 Actions 报错（如有）或成功后的公网链接告诉我，我可以继续远程排查和调优。
+1. 打开 https://github.com/beandarryl379/a-share-briefing → **Settings → Secrets and variables → Actions**，在 **Secrets** 中新增 `DEEPSEEK_API_KEY` 与 `WECOM_WEBHOOK_URL`（密钥只在 GitHub 网页里填写，不要发到聊天或截图里）。
+2. 打开仓库 **Actions → Update finance dashboard → Run workflow**：Branch `main`，`mode` 选 `auto`，`push` 选 `true`，点击 **Run workflow**。
+3. 等待 `Collect, analyze, build and commit` 与 `Deploy to GitHub Pages` 都变绿；打开上面公网链接确认“AI 深度解读”覆盖数大于 0，并在企业微信群确认收到早晚报摘要。若任何步骤报红，把运行链接或报错日志发我继续排查。
 
-在此之前，本项目的本地版本已可使用：运行 `python -m app.cli serve` 即可查看看板；真实公网地址、真实推送和真实 AI 调用不会凭空伪造。
+在此配置之前，公开看板以规则摘要模式正常运行，只是不产生真实 AI 调用和微信推送；本项目的本地版本也可用 `python -m app.cli serve` 查看。
