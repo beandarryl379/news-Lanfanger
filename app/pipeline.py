@@ -7,13 +7,14 @@ from datetime import datetime
 from typing import Any
 
 from .ai import AIError, DeepSeekClient
-from .config import AppConfig, load_config, now_beijing, to_iso
+from .config import BEIJING_TZ, AppConfig, load_config, now_beijing, to_iso
 from .dedupe import cluster_articles
 from .digest import rank_analyses, select_push_digest
 from .fallback import build_rule_analysis
 from .fetchers import fetch_all
 from .generator import generate_site
 from .storage import Database
+from .utils import to_unix
 from .wecom import push_digest
 
 LOGGER = logging.getLogger("briefing.pipeline")
@@ -203,6 +204,20 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
             if item.get("analysis_mode") == "rule" and item.get("id") in cluster_by_id
         ]
         candidates = rank_analyses(candidates, config)
+        # The front page's "today" section is ranked within the current Beijing
+        # day. Give those events the AI budget first so the most visible cards
+        # do not sit on rule-only summaries while older backlog items consume
+        # the batch. Older candidates follow in their normal importance order.
+        today_start = started_at.astimezone(BEIJING_TZ).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        today_ts = int(today_start.timestamp())
+        today_candidates: list[dict[str, Any]] = []
+        older_candidates: list[dict[str, Any]] = []
+        for item in candidates:
+            target = today_candidates if to_unix(item.get("published_at")) >= today_ts else older_candidates
+            target.append(item)
+        candidates = today_candidates + older_candidates
         stats["rule_pending_before_ai"] = len(candidates)
         stats["ai_budget"] = budget
 

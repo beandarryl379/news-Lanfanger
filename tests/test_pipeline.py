@@ -127,6 +127,50 @@ def test_invalid_ai_item_degrades_once_and_is_not_billed_again(config, monkeypat
     assert Database(config.paths.db_path).get_public_analyses(limit=10)[0]["analysis_mode"] == "rule_failed"
 
 
+def test_ai_budget_prioritizes_today_before_older_higher_score_items(config, monkeypatch):
+    now = fixed_now()
+    today = make_fetched_item(now)
+    today.title = "海外市场小幅波动"
+    today.summary = "海外市场表现平稳。"
+    today.url = "https://example.com/news/2002"
+    today.external_id = "2002"
+    today.source_id = "marketwatch"
+    today.source_name = "MarketWatch"
+    today.source_category = "global"
+    today.authority = 2
+    older = make_fetched_item(now - timedelta(days=2))
+    older.title = "国务院研究部署扩大内需重点工作"
+    older.summary = "国务院研究部署扩大内需、促进消费和稳定投资的政策。"
+    older.url = "https://example.com/news/1001"
+    older.external_id = "1001"
+    monkeypatch.setattr(
+        pipeline_module, "fetch_all",
+        lambda cfg, at, log: ([today, older], [make_fetch_result(today), make_fetch_result(older)]),
+    )
+    config.settings["ai"]["max_items_per_run"] = 1
+    config.settings["ai"]["batch_size"] = 1
+    config.settings["ai"]["max_batches_per_run"] = 1
+    seen = []
+
+    def valid_outcome(clusters):
+        seen.extend(cluster["title"] for cluster in clusters)
+        analyses = {}
+        for cluster in clusters:
+            analysis = build_rule_analysis(cluster, config)
+            analysis["analysis_mode"] = "ai"
+            analysis["is_degraded"] = False
+            analyses[cluster["event_cluster_id"]] = analysis
+        return BatchOutcome(analyses=analyses, usage={"prompt_tokens": 100, "completion_tokens": 20})
+
+    fake_client, _ = make_fake_client(valid_outcome)
+    monkeypatch.setattr(pipeline_module, "DeepSeekClient", fake_client)
+    result = run_pipeline(config=config, mode="auto", trigger="manual", push_policy="never", now=now)
+    assert result["stats"]["ai_processed"] == 1
+    assert seen == ["海外市场小幅波动"]
+    modes = {item["title"]: item["analysis_mode"] for item in Database(config.paths.db_path).get_public_analyses(limit=10)}
+    assert modes == {"海外市场小幅波动": "ai", "国务院研究部署扩大内需重点工作": "rule"}
+
+
 def test_fetch_exception_keeps_last_dashboard(config, monkeypatch):
     now = fixed_now()
     item = make_fetched_item(now)
