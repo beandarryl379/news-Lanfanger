@@ -7,26 +7,26 @@
 ![桌面端预览](docs/preview-desktop.png)
 ![移动端预览](docs/preview-mobile.png)
 
-## 当前上线状态（2027-01-02 01:48 北京时间）
+## 当前上线状态（2027-01-02 02:22 北京时间）
 
-- **公开看板（可直接分享给电脑/手机）**：https://beandarryl379.github.io/a-share-briefing/
-- **GitHub 仓库**：https://github.com/beandarryl379/a-share-briefing
-- **定时与部署**：GitHub Actions 工作流 `Update finance dashboard` 已运行成功（带 `DEEPSEEK_API_KEY` 的 run id `53173761045`，耗时 2m11s），定时为 UTC `0 1,13 * * *`（北京时间 09:00 / 21:00）；GitHub Pages 已开启，Source 为 GitHub Actions；公网桌面 1440px 与手机 390px 均真实渲染成功、无横向溢出、控制台无报错。
-- **AI 状态**：`DEEPSEEK_API_KEY` 已配置并接通真实 DeepSeek；run #2 成功生成 **36 条 AI 深度解读**（当前共 179 条分析，其余 143 条为规则摘要），4 条 AI 输出校验失败已安全降级，没有编造个股。已提交“今日重点优先占用 AI 额度”的优化（提交 `520c76a`），下一次运行会让首屏今日 Top 优先获得 AI 解读。
-- **微信推送状态**：WeCom 推送代码、Markdown 分页与失败日志均已实现并通过单测；`WECOM_WEBHOOK_URL` 尚待配置/确认，带 `push=true` 的真实推送待验收。未配置时看板照常更新，只跳过推送。
+- **公开看板（可直接分享给电脑/手机）**：https://beandarryl379.github.io/news-Lanfanger/
+- **GitHub 仓库**：https://github.com/beandarryl379/news-Lanfanger
+- **定时与部署**：GitHub Actions 工作流 `Update finance dashboard` 已连续运行成功（最新 run #3 id `53175402319`，2027-01-02 01:47 完成），定时为 UTC `0 1,13 * * *`（北京时间 09:00 / 21:00）；GitHub Pages 已开启，Source 为 GitHub Actions。仓库已改名为 `news-Lanfanger`，新公网链接已实测 HTTP 200，原 `a-share-briefing` 链接已返回 404；工作流下次运行会自动把新链接写入看板数据与推送链接。
+- **AI 状态**：`DEEPSEEK_API_KEY` 已配置并接通真实 DeepSeek；最新 run #3 成功生成 **76 条 AI 深度解读**（共 179 条分析，其余 103 条暂为规则摘要），4 条 AI 输出校验失败已安全降级，没有编造个股。首页“今日重要”的 4 条已确认全部优先获得 AI 解读。
+- **微信推送状态**：WeCom 推送代码、Markdown 分页与失败日志均已实现并通过单测；用户当前采用手动打开公开链接查看，`WECOM_WEBHOOK_URL` 不是必填项，真实微信推送尚未配置与验收。未配置时看板照常更新，只跳过推送。
 
 ## 阶段交付状态（如实说明）
 
 | 项目 | 状态 |
 |---|---|
 | 阶段 1 数据采集、去重、规则解读、静态看板 | ✅ 本地与公网均真实抓取并跑通：本次线上全量运行生成 179 条事件/分析（189 篇窗口内资讯）；22 个配置信源中 17 个启用（14 个成功、1 个暂无新内容、2 个因 robots.txt 限制失败），另 5 个因合规或稳定性原因已停用 |
-| 阶段 2 DeepSeek 接入 | ✅ 真实 DeepSeek 已接通：run #2 生成 36 条结构化 AI 解读、4 条校验失败降级；批处理、严格 JSON 校验、缓存与限额均按设计运行 |
+| 阶段 2 DeepSeek 接入 | ✅ 真实 DeepSeek 已接通：run #3 生成 76 条结构化 AI 解读、4 条校验失败降级；批处理、严格 JSON 校验、缓存与限额均按设计运行 |
 | 阶段 3 定时任务 + 推送 + 公网部署 | ✅ 仓库、Actions 定时工作流、GitHub Pages 公网部署均已完成并成功运行；WeCom 推送代码与测试完成；⚠️ `WECOM_WEBHOOK_URL` 尚待确认，真实微信推送待验收 |
 | 阶段 4 优化 | ✅ 38 项单元测试、31 项本地浏览器自动检查与公网桌面/手机渲染验证通过；真实 AI 输出已复核；已上线 AI 额度优先保障今日重点的优化 |
 
 **当前已验证结果**：`pytest -q` 38 项全部通过；无头 Chrome 桌面与移动端检查 31 项全部通过；本地与公网站点控制台均无报错；真实 DeepSeek 已在 GitHub Actions 中成功调用并生成结构化解读。真实企业微信推送仍待配置 Webhook 后验收。
 
-**未完成项**：在 GitHub 仓库确认已填入 `WECOM_WEBHOOK_URL`（若尚未填，按下文步骤添加），然后触发一次工作流并在触发时把 `push` 选为 `true`，验证真实企业微信推送。也可以用默认 `push=false` 先验证新的“今日 Top 优先 AI”排序。配置后不需要改代码。
+**可选未完成项**：自动微信推送尚未配置，不影响看板使用；如以后需要，在 GitHub 仓库填入 `WECOM_WEBHOOK_URL`，然后触发工作流并把 `push` 选为 `true` 验收即可。仓库改名后，若曾在 Variables 里手动设置过 `DASHBOARD_URL`，需同步改为 `https://beandarryl379.github.io/news-Lanfanger/`；未设置过则无需处理，工作流会自动取新仓库名。
 
 ## 功能一览
 
@@ -120,7 +120,7 @@ DASHBOARD_URL=http://127.0.0.1:8000
 
 ## 部署到公网（GitHub Pages，免费）
 
-> **当前项目已完成部署，无需重复操作。** 实际看板：https://beandarryl379.github.io/a-share-briefing/ 。以下步骤用于重建、迁移或改为部署到你自己的 GitHub 账号；当前仓库已发布，第 1 步已完成，第 2 步已开启，可直接从第 3 步配置密钥开始。全程网页/桌面客户端点击，不需要写代码。
+> **当前项目已完成部署，无需重复操作。** 实际看板：https://beandarryl379.github.io/news-Lanfanger/ 。以下步骤用于重建、迁移或改为部署到你自己的 GitHub 账号；当前仓库已发布，第 1 步已完成，第 2 步已开启，可直接从第 3 步配置密钥开始。全程网页/桌面客户端点击，不需要写代码。
 
 ### 第 1 步：把代码放进 GitHub 仓库
 
@@ -175,7 +175,7 @@ DASHBOARD_URL=http://127.0.0.1:8000
 当前仓库已成功运行过，实际地址为：
 
 ```text
-https://beandarryl379.github.io/a-share-briefing/
+https://beandarryl379.github.io/news-Lanfanger/
 ```
 
 如果你把仓库改名或迁移到自己的账号，成功后打开：
@@ -324,7 +324,7 @@ GitHub Pages 在国内部分网络/地区可能较慢或间歇不可用。可选
 
 ## 验收清单映射
 
-1. 公网链接：已上线并在公网实测 `https://beandarryl379.github.io/a-share-briefing/`，桌面 1440px 与手机 390px 均可打开、真实渲染、可分享；公开只读，不展示密钥。
+1. 公网链接：已上线并在公网实测 `https://beandarryl379.github.io/news-Lanfanger/`，桌面 1440px 与手机 390px 均可打开、真实渲染、可分享；公开只读，不展示密钥。
 2. 每天 09:00/21:00 更新 + 微信摘要：Actions cron `0 1,13 * * *` 已随默认分支生效，并已手动运行成功一次；WeCom 推送代码与测试已完成；仍需配置 `WECOM_WEBHOOK_URL`（以及启用 AI 的 `DEEPSEEK_API_KEY`）才能收到真实推送。
 3. 每条资讯核心事实与行业/板块/个股解读：已实现；无明确个股显示“未明确对应个股”；测试与真实数据审计覆盖 AI 编造代码拦截、本地表回填、全称子串/歧义名称/数据来源名误关联拦截。
 4. 行业、板块、个股、关键词筛选与搜索：已实现，移动端折叠筛选面板；浏览器自动检查通过。
@@ -336,7 +336,7 @@ GitHub Pages 在国内部分网络/地区可能较慢或间歇不可用。可选
 
 仓库与看板已经上线。我无法代替你登录企业微信后台创建机器人或替你保存私人密钥。要验证真实 AI 解读与微信推送，只剩以下操作：
 
-1. 打开 https://github.com/beandarryl379/a-share-briefing → **Settings → Secrets and variables → Actions**，在 **Secrets** 中新增 `DEEPSEEK_API_KEY` 与 `WECOM_WEBHOOK_URL`（密钥只在 GitHub 网页里填写，不要发到聊天或截图里）。
+1. 打开 https://github.com/beandarryl379/news-Lanfanger → **Settings → Secrets and variables → Actions**，在 **Secrets** 中新增 `DEEPSEEK_API_KEY` 与 `WECOM_WEBHOOK_URL`（密钥只在 GitHub 网页里填写，不要发到聊天或截图里）。
 2. 打开仓库 **Actions → Update finance dashboard → Run workflow**：Branch `main`，`mode` 选 `auto`，`push` 选 `true`，点击 **Run workflow**。
 3. 等待 `Collect, analyze, build and commit` 与 `Deploy to GitHub Pages` 都变绿；打开上面公网链接确认“AI 深度解读”覆盖数大于 0，并在企业微信群确认收到早晚报摘要。若任何步骤报红，把运行链接或报错日志发我继续排查。
 
