@@ -1,0 +1,169 @@
+name: Update finance dashboard
+
+on:
+  schedule:
+    # GitHub Actions uses UTC. 01:00 UTC = 09:00 Beijing; 13:00 UTC = 21:00 Beijing.
+    - cron: "0 1,13 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "运行模式：auto 按当前北京时间生成最新摘要；full 手动全量（30 天）"
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - full
+      push:
+        description: "本次是否发送企业微信摘要（默认不推送，避免手动测试打扰）"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+concurrency:
+  group: update-finance-dashboard
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  update:
+    name: Collect, analyze, build and commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Resolve public dashboard URL
+        shell: bash
+        run: |
+          url="${{ vars.DASHBOARD_URL }}"
+          if [ -z "$url" ]; then
+            owner="${{ github.repository_owner }}"
+            repo="${{ github.event.repository.name }}"
+            if [ "$repo" = "${owner}.github.io" ]; then
+              url="https://${owner}.github.io/"
+            else
+              url="https://${owner}.github.io/${repo}/"
+            fi
+          fi
+          echo "DASHBOARD_URL=${url}"
+          echo "DASHBOARD_URL=${url}" >> "$GITHUB_ENV"
+
+      - name: Run collection, AI analysis, build and WeCom push
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_BASE_URL: ${{ vars.DEEPSEEK_BASE_URL }}
+          DEEPSEEK_MODEL: ${{ vars.DEEPSEEK_MODEL }}
+          WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+          RUN_MODE: ${{ inputs.mode || 'auto' }}
+          PUSH_NOW: ${{ inputs.push || 'false' }}
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python -m app.cli run --mode auto --trigger schedule --push auto
+          else
+            PUSH_POLICY="never"
+            if [ "$PUSH_NOW" = "true" ]; then
+              PUSH_POLICY="always"
+            fi
+            python -m app.cli run --mode "$RUN_MODE" --trigger manual --push "$PUSH_POLICY"
+          fi
+
+      - name: Flush SQLite WAL before committing
+        run: |
+          python - <<'PY'
+          from app.config import load_config
+          from app.storage import Database
+
+          Database(load_config().paths.db_path).checkpoint()
+          PY
+
+      - name: Commit updated data and static site
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898241+github-actions[bot]@users.noreply.github.com"
+          git add data/news.db site
+          if git diff --cached --quiet; then
+            echo "No dashboard changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(data): refresh dashboard $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M')"
+          git pull --rebase --autostash origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Upload static site for optional mirror
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-dist
+          path: site
+          retention-days: 3
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: update
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  cloudflare:
+    name: Deploy to Cloudflare Pages (optional)
+    needs: update
+    # 在仓库 Variables 设置 ENABLE_CLOUDFLARE_PAGES=true 后才会运行；失败不影响 GitHub Pages 部署。
+    if: ${{ vars.ENABLE_CLOUDFLARE_PAGES == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Download static site
+        uses: actions/download-artifact@v4
+        with:
+          name: site-dist
+          path: site
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=${{ vars.CLOUDFLARE_PROJECT_NAME || 'a-share-briefing' }} --branch=${{ github.ref_name }}

@@ -1,0 +1,72 @@
+{
+  "policy_keywords": [
+    "政策", "监管", "规定", "办法", "意见", "通知", "决定", "细则", "条例", "指引",
+    "央行", "中国人民银行", "证监会", "金融监管总局", "外汇局", "国务院", "国常会",
+    "交易所", "上交所", "深交所", "北交所", "财政部", "发改委", "国家发展改革委",
+    "工信部", "工业和信息化部", "商务部", "统计局", "国家统计局", "住建部", "国家能源局",
+    "市场监管总局", "国资委", "税务总局", "海关总署", "美联储", "Federal Reserve", "FOMC",
+    "降准", "降息", "加息", "LPR", "MLF", "公开市场操作", "印花税", "关税", "tariff",
+    "专项债", "特别国债", "注册制", "IPO", "再融资", "退市", "减持", "并购重组", "反垄断",
+    "出口管制", "export control", "sanctions", "stimulus", "rate cut", "rate hike"
+  ],
+  "strong_policy_keywords": [
+    "中国人民银行", "央行", "降准", "降息", "加息", "LPR", "MLF", "公开市场操作",
+    "证监会", "国务院", "国常会", "上交所", "深交所", "北交所", "证券交易所",
+    "财政部", "国家发展改革委", "发改委", "国家统计局", "美联储", "Federal Reserve", "FOMC",
+    "关税", "印花税", "注册制", "强制退市", "暂停上市", "终止上市", "并购重组", "特别国债",
+    "出口管制", "tariff", "rate cut", "rate hike", "sanctions", "stimulus", "SEC"
+  ],
+  "breaking_keywords": [
+    "突发", "紧急", "重磅", "刚刚", "最新", "快讯", "首次", "历史性", "破纪录",
+    "breaking", "urgent", "just in", "exclusive", "alert"
+  ],
+  "positive": [
+    "增长", "增加", "提升", "提高", "扩大", "创新高", "好于预期", "修复", "回暖", "改善",
+    "盈利", "净利润", "营收", "订单", "中标", "签约", "突破", "获批", "批准", "上市",
+    "增持", "回购", "分红", "减税", "降费", "补贴", "支持", "鼓励", "放宽", "松绑",
+    "刺激", "提振", "扩大内需", "稳定", "复苏", "反弹", "大涨", "上涨", "涨停", "利好",
+    "创纪录", "加速", "落地", "量产", "投产", "扩产", "发展", "促进", "推动", "受益",
+    "growth", "surge", "beats", "record", "approval", "approved", "upgrade", "stimulus",
+    "rise", "rally", "gain", "gains", "expansion", "profit", "strong demand", "breakthrough",
+    "funding", "partnership", "accelerate", "boost", "optimistic", "recovery"
+  ],
+  "strong_positive": [
+    "降准", "降息", "减税", "降费", "重大突破", "超预期", "全面放宽", "取消限购", "特别国债",
+    "增持计划", "回购计划", "tariff cut", "rate cut", "emergency stimulus", "record high",
+    "beats estimates", "tax cut", "landmark approval", "unprecedented support"
+  ],
+  "negative": [
+    "下降", "下滑", "减少", "萎缩", "放缓", "承压", "亏损", "利空", "下跌", "大跌", "跌停",
+    "减持", "违约", "退市", "处罚", "罚款", "调查", "立案", "诉讼", "制裁", "禁令", "限制",
+    "出口管制", "加征关税", "裁员", "破产", "倒闭", "风险", "警示", "下调", "低于预期",
+    "不及预期", "取消", "终止", "暂停", "召回", "事故", "停产", "爆雷", "债务危机", "通胀",
+    "加息", "缩表", "紧缩", "抛售", "暴跌", "贬值", "流出", "净流出", "监管趋严", "反垄断",
+    "decline", "drop", "fall", "miss", "misses", "loss", "losses", "layoffs", "bankruptcy",
+    "default", "sanctions", "tariff", "tariffs", "ban", "probe", "investigation", "lawsuit",
+    "fine", "penalty", "downgrade", "slowdown", "recession", "slump", "plunge", "selloff",
+    "warning", "halt", "recall", "outage", "strike", "inflation", "hawkish", "restrictions",
+    "export controls", "downturn", "weak demand", "cuts forecast", "profit warning", "crisis"
+  ],
+  "strong_negative": [
+    "跌停", "退市", "重大违法", "强制退市", "立案调查", "破产", "爆雷", "债务违约", "加征关税",
+    "重大制裁", "出口禁令", "暂停上市", "终止上市", "暴跌", "崩盘", "金融危机", "银行倒闭",
+    "债务危机", "禁运", "全面制裁", "tariff hike", "hikes tariffs", "export ban", "bankruptcy",
+    "recession", "crash", "plunge", "default", "downgrade to sell", "emergency rate hike", "turmoil"
+  ],
+  "global_impact_keywords": [
+    "Fed", "Federal Reserve", "FOMC", "Powell", "interest rate", "rate cut", "rate hike", "inflation",
+    "CPI", "PCE", "payrolls", "jobs report", "unemployment", "Treasury", "bond yield", "yields",
+    "dollar", "tariff", "tariffs", "trade deal", "trade war", "sanctions", "export control",
+    "China", "Chinese", "Beijing", "chip", "chips", "semiconductor", "Nvidia", "TSMC",
+    "oil", "OPEC", "crude", "energy", "gold", "recession", "GDP", "earnings", "bank", "banking",
+    "default", "debt ceiling", "government shutdown", "IPO", "crypto", "Bitcoin", "regulation",
+    "antitrust", "merger", "acquisition", "stimulus", "central bank", "PBOC", "yen", "euro", "BOJ", "ECB",
+    "stock market", "S&P 500", "Nasdaq", "Dow", "securities rules", "capital formation", "disclosure",
+    "accounting", "audit", "whistleblower", "investor protection", "market structure", "fraud",
+    "charging", "charges", "enforcement", "circuit breaker", "trading halt", "global growth", "IMF",
+    "World Bank", "WTO", "geopolitical", "war", "ceasefire", "election",
+    "美联储", "鲍威尔", "降息", "加息", "通胀", "非农", "关税", "制裁", "出口管制", "中国",
+    "中美", "芯片", "半导体", "英伟达", "台积电", "原油", "油价", "黄金", "美债", "收益率",
+    "美元", "人民币", "经济衰退", "金融危机", "地缘", "中东", "俄乌", "OPEC"
+  ]
+}

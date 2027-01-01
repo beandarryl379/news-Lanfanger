@@ -1,0 +1,54 @@
+{
+  "app_name": "A股财经情报看板",
+  "timezone": "Asia/Shanghai",
+  "retention_days": 30,
+  "max_age_days": 30,
+  "fetch": {
+    "timeout_seconds": 15,
+    "retries": 2,
+    "max_workers": 6,
+    "user_agent": "AShareBriefingBot/1.0 (personal research; contact: briefing@example.com)",
+    "browser_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+  },
+  "dedupe": {
+    "window_hours": 72,
+    "title_similarity_threshold": 0.62,
+    "min_title_chars": 8
+  },
+  "ranking": {
+    "importance_weight": 15,
+    "authority_weight": 4,
+    "category_bonus": {
+      "official": 10,
+      "global": 3,
+      "domestic": 5,
+      "disclosure": 3
+    },
+    "policy_bonus": 8,
+    "breaking_bonus": 6,
+    "strength_bonus": {
+      "强": 4,
+      "中": 2,
+      "弱": 0
+    },
+    "digest_top_n": 15,
+    "today_top_n": 4
+  },
+  "ai": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-chat",
+    "batch_size": 4,
+    "max_batches_per_run": 10,
+    "max_items_per_run": 40,
+    "temperature": 0.2,
+    "max_tokens": 2400,
+    "timeout_seconds": 90,
+    "max_summary_chars": 700
+  },
+  "push": {
+    "top_n": 15,
+    "max_pages": 2,
+    "max_bytes": 3800,
+    "timeout_seconds": 15
+  }
+}

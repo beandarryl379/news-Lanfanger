@@ -1,0 +1,16 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
+data/news.db-journal
+data/news.db-wal
+data/news.db-shm
+data/logs/*.log
+data/tmp/
+node_modules/
+_shots/
+release/
