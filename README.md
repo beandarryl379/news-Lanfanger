@@ -7,26 +7,26 @@
 ![桌面端预览](docs/preview-desktop.png)
 ![移动端预览](docs/preview-mobile.png)
 
-## 当前上线状态（2027-01-02 01:17 北京时间）
+## 当前上线状态（2027-01-02 01:48 北京时间）
 
 - **公开看板（可直接分享给电脑/手机）**：https://beandarryl379.github.io/a-share-briefing/
 - **GitHub 仓库**：https://github.com/beandarryl379/a-share-briefing
-- **定时与部署**：GitHub Actions 工作流 `Update finance dashboard` 已手动运行成功（run id `53171862829`），定时为 UTC `0 1,13 * * *`（北京时间 09:00 / 21:00）；GitHub Pages 已开启，Source 为 GitHub Actions；本次数据提交 `795239d`，部署后公网桌面 1440px 与手机 390px 均真实渲染成功、无横向溢出、控制台无报错。
-- **AI 状态**：尚未配置 `DEEPSEEK_API_KEY`，当前 `ai_count=0`、179 条全部为规则摘要；代码与测试已完整接入 DeepSeek，配置 Secret 后自动切换。
-- **微信推送状态**：尚未配置 `WECOM_WEBHOOK_URL`，本次手动触发 `push=false`，没有真实微信推送；配置 Secret 后定时任务才会自动推送。
+- **定时与部署**：GitHub Actions 工作流 `Update finance dashboard` 已运行成功（带 `DEEPSEEK_API_KEY` 的 run id `53173761045`，耗时 2m11s），定时为 UTC `0 1,13 * * *`（北京时间 09:00 / 21:00）；GitHub Pages 已开启，Source 为 GitHub Actions；公网桌面 1440px 与手机 390px 均真实渲染成功、无横向溢出、控制台无报错。
+- **AI 状态**：`DEEPSEEK_API_KEY` 已配置并接通真实 DeepSeek；run #2 成功生成 **36 条 AI 深度解读**（当前共 179 条分析，其余 143 条为规则摘要），4 条 AI 输出校验失败已安全降级，没有编造个股。已提交“今日重点优先占用 AI 额度”的优化（提交 `520c76a`），下一次运行会让首屏今日 Top 优先获得 AI 解读。
+- **微信推送状态**：WeCom 推送代码、Markdown 分页与失败日志均已实现并通过单测；`WECOM_WEBHOOK_URL` 尚待配置/确认，带 `push=true` 的真实推送待验收。未配置时看板照常更新，只跳过推送。
 
 ## 阶段交付状态（如实说明）
 
 | 项目 | 状态 |
 |---|---|
 | 阶段 1 数据采集、去重、规则解读、静态看板 | ✅ 本地与公网均真实抓取并跑通：本次线上全量运行生成 179 条事件/分析（189 篇窗口内资讯）；22 个配置信源中 17 个启用（14 个成功、1 个暂无新内容、2 个因 robots.txt 限制失败），另 5 个因合规或稳定性原因已停用 |
-| 阶段 2 DeepSeek 接入 | ✅ 代码与单元测试完成（批处理、严格 JSON 校验、缓存、限额、失败降级）；⚠️ 尚无真实 Key，未做线上调用实测 |
-| 阶段 3 定时任务 + 推送 + 公网部署 | ✅ 仓库、Actions 定时工作流、GitHub Pages 公网部署均已完成并成功运行；WeCom 推送代码与测试完成；⚠️ 尚无 DeepSeek Key 与 WeCom Webhook，因此规则模式在线、AI 与真实微信推送待配置 |
-| 阶段 4 优化 | ✅ 桌面/移动端 31 项本地浏览器自动检查通过；公网桌面/手机渲染与无溢出验证通过；待配置密钥后用真实 AI 输出继续调优 |
+| 阶段 2 DeepSeek 接入 | ✅ 真实 DeepSeek 已接通：run #2 生成 36 条结构化 AI 解读、4 条校验失败降级；批处理、严格 JSON 校验、缓存与限额均按设计运行 |
+| 阶段 3 定时任务 + 推送 + 公网部署 | ✅ 仓库、Actions 定时工作流、GitHub Pages 公网部署均已完成并成功运行；WeCom 推送代码与测试完成；⚠️ `WECOM_WEBHOOK_URL` 尚待确认，真实微信推送待验收 |
+| 阶段 4 优化 | ✅ 38 项单元测试、31 项本地浏览器自动检查与公网桌面/手机渲染验证通过；真实 AI 输出已复核；已上线 AI 额度优先保障今日重点的优化 |
 
-**当前已验证结果**：`pytest -q` 37 项全部通过；无头 Chrome 桌面与移动端检查 31 项全部通过；本地站点控制台无报错。以上为规则摘要模式下的离线/真实数据混合验证；真实 DeepSeek 与真实微信推送待配置密钥后验收。
+**当前已验证结果**：`pytest -q` 38 项全部通过；无头 Chrome 桌面与移动端检查 31 项全部通过；本地与公网站点控制台均无报错；真实 DeepSeek 已在 GitHub Actions 中成功调用并生成结构化解读。真实企业微信推送仍待配置 Webhook 后验收。
 
-**未完成项（只差你的密钥配置）**：在 GitHub 仓库填入 `DEEPSEEK_API_KEY` 和 `WECOM_WEBHOOK_URL`，然后手动或等待定时任务运行，验证真实 DeepSeek 调用和企业微信推送。下文给出精确到按钮路径的操作步骤；配置后不需要改代码。
+**未完成项**：在 GitHub 仓库确认已填入 `WECOM_WEBHOOK_URL`（若尚未填，按下文步骤添加），然后触发一次工作流并在触发时把 `push` 选为 `true`，验证真实企业微信推送。也可以用默认 `push=false` 先验证新的“今日 Top 优先 AI”排序。配置后不需要改代码。
 
 ## 功能一览
 
