@@ -339,6 +339,16 @@ svg {
   box-shadow: 0 0 0 3px rgba(255, 216, 149, 0.18);
 }
 
+.day-chip.has-extreme-event:not(.is-selected) {
+  border-color: rgba(197, 96, 75, 0.55);
+  background: #fff8f2;
+}
+
+.day-chip.has-extreme-event:not(.is-selected) .day-event-dot {
+  background: #cf5b42;
+  box-shadow: 0 0 0 3px rgba(207, 91, 66, 0.16);
+}
+
 /* ---------- Events ---------- */
 .event-panel {
   margin: 6px 0 14px;
@@ -403,6 +413,28 @@ svg {
   color: #9a6d2e;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.event-level {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: #f1e9db;
+  color: #775b34;
+}
+
+.event-level-extreme {
+  background: #fbe8e3;
+  color: #a53a2a;
+}
+
+.event-level-high {
+  background: #f8eddb;
+  color: #8b5a19;
 }
 
 .event-name {

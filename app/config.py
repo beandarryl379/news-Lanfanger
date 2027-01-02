@@ -230,8 +230,9 @@ def _load_events(config_dir: Path) -> list[dict[str, Any]]:
     """Load config/events.yaml defensively.
 
     A typo in the optional event calendar must not blank the dashboard, so bad
-    entries are skipped with a warning. Only `importance: extreme` entries are
-    published, which keeps the calendar intentionally sparse.
+    entries are skipped with a warning. Supported importance values are
+    extreme / high / medium / low; only extreme entries get the strongest
+    highlight in the calendar.
     """
     path = config_dir / "events.yaml"
     if not path.exists() or yaml is None:
@@ -253,8 +254,12 @@ def _load_events(config_dir: Path) -> list[dict[str, Any]]:
     for index, raw in enumerate(raw_events):
         if not isinstance(raw, dict):
             continue
-        importance = str(raw.get("importance") or "").strip().lower()
-        if importance not in ("extreme", "极其重要"):
+        raw_importance = str(raw.get("importance") or "").strip().lower()
+        importance = {
+            "极其重要": "extreme", "重要": "high", "中等": "medium", "一般": "low",
+        }.get(raw_importance, raw_importance)
+        if importance not in ("extreme", "high", "medium", "low"):
+            CONFIG_LOGGER.warning("events.yaml 第 %d 条 importance 非法，已跳过", index + 1)
             continue
         date_text = str(raw.get("date") or "").strip()
         time_text = str(raw.get("time") or "").strip()
@@ -276,7 +281,7 @@ def _load_events(config_dir: Path) -> list[dict[str, Any]]:
             "time": time_text,
             "title": title[:80],
             "impact": impact[:240],
-            "importance": "extreme",
+            "importance": importance,
         })
     result.sort(key=lambda item: (item["date"], item["time"] or "99:99", item["title"]))
     return result

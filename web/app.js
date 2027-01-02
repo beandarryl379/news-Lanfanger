@@ -630,8 +630,10 @@
       const weekday = entry.weekday || weekdayForDate(entry.date);
       const day = Number(entry.day) || Number(String(entry.date).slice(8, 10));
       const metaText = isToday ? "今日" : (entry.has_data ? `${count}条` : "暂无");
-      const aria = `${entry.date} ${weekday}，${count} 条资讯${eventCount ? `，${eventCount} 个极其重要事件` : ""}`;
-      return `<button type="button" class="day-chip${selected ? " is-selected" : ""}${isToday ? " is-today" : ""}" data-date="${escapeHtml(entry.date)}" aria-pressed="${selected}" aria-label="${escapeHtml(aria)}">
+      const dayEvents = Array.isArray(entry.events) ? entry.events.filter(isObj) : [];
+      const hasExtreme = dayEvents.some((event) => event.importance === "extreme");
+      const aria = `${entry.date} ${weekday}，${count} 条资讯${eventCount ? `，${eventCount} 个重要事件` : ""}`;
+      return `<button type="button" class="day-chip${selected ? " is-selected" : ""}${isToday ? " is-today" : ""}${hasExtreme ? " has-extreme-event" : ""}" data-date="${escapeHtml(entry.date)}" aria-pressed="${selected}" aria-label="${escapeHtml(aria)}">
         ${eventCount > 0 ? '<span class="day-event-dot" aria-hidden="true"></span>' : ""}
         <span class="day-weekday">${escapeHtml(weekday)}</span>
         <span class="day-num">${escapeHtml(day)}</span>
@@ -668,14 +670,16 @@
       const title = escapeHtml(event.title || "重要事件");
       const time = event.time ? `<span class="event-time">${escapeHtml(event.time)} 北京时间</span>` : "";
       const impact = event.impact ? `<p class="event-impact">${escapeHtml(event.impact)}</p>` : "";
+      const levelKey = ["extreme", "high", "medium", "low"].includes(event.importance) ? event.importance : "medium";
+      const levelLabel = { extreme: "极其重要", high: "重要", medium: "中等", low: "一般" }[levelKey];
       return `<div class="event-item">
-        <div class="event-row">${time}<h3 class="event-name">${title}</h3></div>
+        <div class="event-row"><span class="event-level event-level-${levelKey}">${levelLabel}</span>${time}<h3 class="event-name">${title}</h3></div>
         ${impact}
       </div>`;
     }).join("");
     els.eventPanel.hidden = false;
     els.eventPanel.innerHTML = `<div class="event-panel-icon">${ICON_EVENT}</div>
-      <div class="event-panel-body"><p class="event-panel-title">极其重要事件 · 北京时间</p>${content}</div>`;
+      <div class="event-panel-body"><p class="event-panel-title">重要事件日历 · 北京时间</p>${content}</div>`;
   }
 
   function renderOverview(dateItems) {

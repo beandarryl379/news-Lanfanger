@@ -55,7 +55,7 @@ SQLite events / analyses / runs / meta
 | 1 数据 + 看板 | 信源、抓取、去重、SQLite、规则摘要、静态看板 | 本地全量运行 + 页面检查 | 完成，已在线 |
 | 2 DeepSeek | 批处理、严格 JSON、缓存、限额、失败降级 | `pytest -q` + Action 真实调用 | 完成，真实 AI 已在线（90/157） |
 | 3 自动化 + 推送 + 部署 | Pages、Actions、Cloudflare 备选、企业微信 | Actions 运行 / 页面预览 | Pages、Actions 完成；企业微信 Webhook 尚未配置，真实发送待验收 |
-| 4 第二阶段改造 | 四时段、移动 App 风格、日历事件、可视化表格、过滤、每日总结、导出、预览 | 50 项 pytest + 77 项本地浏览器检查 | 本地全部通过；待提交部署后以公网 Actions 为准 |
+| 4 第二阶段改造 | 四时段、移动 App 风格、日历事件、可视化表格、过滤、每日总结、导出、预览 | 52 项 pytest + 77 项本地浏览器检查 | 已提交并部署（Actions #5 成功），公网人工验证通过 |
 
 ## 目录
 
@@ -76,7 +76,7 @@ app/
   api.py            本地只读 FastAPI
   config.py / utils.py / logging_setup.py
 config/
-  events.yaml         极其重要事件（初始为空）
+  events.yaml         事件日历（已内置 10 条经核实的 2027 年日程）
   filter_rules.json   琐事过滤规则与数量上限
   sectors.json        细颗粒度板块/主题字典
   industries.json     一级行业与板块
@@ -87,7 +87,7 @@ config/
   stock_map.json      5586 只 A 股校验表
 web/                  看板源码（index/styles/app/favicon）
 site/                 静态构建产物（实际部署）
-tests/                pytest 50 项
+tests/                pytest 52 项（含事件日历等级校验）
 docs/                 本计划与预览截图
 .github/workflows/    update-dashboard.yml（四时段、Publish、preview、Cloudflare）
 ```
@@ -98,5 +98,5 @@ docs/                 本计划与预览截图
 - 个股只允许原文明确提及或强关联，代码必须过本地代码表 + 名称消歧；没有就留空显示“未明确对应个股”。
 - Key/Webhook 只走 GitHub Secrets 或本地 `.env`；不进代码、不进 `site/`、不进日志/前端 JSON。
 - 不绕过 robots/登录/付费墙；不采用非官方个人微信机器人。
-- `events.yaml` 只登记经核实的极其重要事件；不编造日期。
+- `events.yaml` 只登记经核实的事件，支持 `extreme/high/medium/low`；不编造日期。
 - GitHub `schedule` 有平台延迟，四时段准点不保证；补偿任务与手动触发是兜底。
