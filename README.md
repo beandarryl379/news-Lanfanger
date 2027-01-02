@@ -7,12 +7,13 @@
 ![桌面端预览](docs/preview-desktop.png)
 ![移动端预览](docs/preview-mobile.png)
 
-## 当前上线状态（2027-01-02 02:22 北京时间）
+## 当前上线状态（2027-01-02 18:55 北京时间）
 
 - **公开看板（可直接分享给电脑/手机）**：https://beandarryl379.github.io/news-Lanfanger/
 - **GitHub 仓库**：https://github.com/beandarryl379/news-Lanfanger
-- **定时与部署**：GitHub Actions 工作流 `Update finance dashboard` 已连续运行成功（最新 run #3 id `53175402319`，2027-01-02 01:47 完成），定时为 UTC `0 1,13 * * *`（北京时间 09:00 / 21:00）；GitHub Pages 已开启，Source 为 GitHub Actions。仓库已改名为 `news-Lanfanger`，新公网链接已实测 HTTP 200，原 `a-share-briefing` 链接已返回 404；工作流下次运行会自动把新链接写入看板数据与推送链接。
-- **AI 状态**：`DEEPSEEK_API_KEY` 已配置并接通真实 DeepSeek；最新 run #3 成功生成 **76 条 AI 深度解读**（共 179 条分析，其余 103 条暂为规则摘要），4 条 AI 输出校验失败已安全降级，没有编造个股。首页“今日重要”的 4 条已确认全部优先获得 AI 解读。
+- **定时与部署**：GitHub Actions 工作流 `Update finance dashboard` 最新成功 run #4 id `53267342387`：原定 2027-01-02 09:00 的定时任务被 GitHub 队列延迟到 15:39 才实际启动，15:40 生成数据、15:41 完成 GitHub Pages 部署；这是 GitHub `schedule` 平台延迟，不是代码或密钥故障。看板随后已自动更新到 **2027-01-02 15:40**。GitHub Pages 已开启，Source 为 GitHub Actions；仓库已改名为 `news-Lanfanger`，新公网链接已实测 HTTP 200，原 `a-share-briefing` 链接已返回 404。
+- **防漏更保障**：工作流在每天 09:00 / 21:00（北京时间）主定时之外，增加了每小时第 25 分的补偿检查；若最新应出早晚报已生成则跳过，只有确实漏更时才补跑，因此不会重复扣 AI 费用、重复推送或重复提交。手动触发始终执行。
+- **AI 状态**：`DEEPSEEK_API_KEY` 已配置并接通真实 DeepSeek；最新 run #4 成功生成 **116 条 AI 深度解读**（共 217 条分析，其余 101 条暂为规则摘要），数据时间 2027-01-02T15:40:55+08:00。部分信源因 robots 协议或临时不可用失败，运行状态为 `partial`，但已保留成功数据并正常发布，没有编造个股。
 - **微信推送状态**：WeCom 推送代码、Markdown 分页与失败日志均已实现并通过单测；用户当前采用手动打开公开链接查看，`WECOM_WEBHOOK_URL` 不是必填项，真实微信推送尚未配置与验收。未配置时看板照常更新，只跳过推送。
 
 ## 阶段交付状态（如实说明）
@@ -21,10 +22,10 @@
 |---|---|
 | 阶段 1 数据采集、去重、规则解读、静态看板 | ✅ 本地与公网均真实抓取并跑通：本次线上全量运行生成 179 条事件/分析（189 篇窗口内资讯）；22 个配置信源中 17 个启用（14 个成功、1 个暂无新内容、2 个因 robots.txt 限制失败），另 5 个因合规或稳定性原因已停用 |
 | 阶段 2 DeepSeek 接入 | ✅ 真实 DeepSeek 已接通：run #3 生成 76 条结构化 AI 解读、4 条校验失败降级；批处理、严格 JSON 校验、缓存与限额均按设计运行 |
-| 阶段 3 定时任务 + 推送 + 公网部署 | ✅ 仓库、Actions 定时工作流、GitHub Pages 公网部署均已完成并成功运行；WeCom 推送代码与测试完成；⚠️ `WECOM_WEBHOOK_URL` 尚待确认，真实微信推送待验收 |
-| 阶段 4 优化 | ✅ 38 项单元测试、31 项本地浏览器自动检查与公网桌面/手机渲染验证通过；真实 AI 输出已复核；已上线 AI 额度优先保障今日重点的优化 |
+| 阶段 3 定时任务 + 推送 + 公网部署 | ✅ 仓库、Actions 定时工作流、GitHub Pages 公网部署均已完成并成功运行（含一次真实 schedule 触发，但被平台延迟约 6 小时 39 分，已加补偿检查）；WeCom 推送代码与测试完成；⚠️ `WECOM_WEBHOOK_URL` 尚待确认，真实微信推送待验收 |
+| 阶段 4 优化 | ✅ 45 项单元测试、31 项本地浏览器自动检查与公网桌面/手机渲染验证通过；真实 AI 输出已复核；已上线 AI 额度优先保障今日重点、漏更补偿检查等优化 |
 
-**当前已验证结果**：`pytest -q` 38 项全部通过；无头 Chrome 桌面与移动端检查 31 项全部通过；本地与公网站点控制台均无报错；真实 DeepSeek 已在 GitHub Actions 中成功调用并生成结构化解读。真实企业微信推送仍待配置 Webhook 后验收。
+**当前已验证结果**：`pytest -q` 45 项全部通过；无头 Chrome 桌面与移动端检查 31 项全部通过；本地与公网站点控制台均无报错；真实 DeepSeek 已在 GitHub Actions 中成功调用并生成结构化解读。真实企业微信推送仍待配置 Webhook 后验收。
 
 **可选未完成项**：自动微信推送尚未配置，不影响看板使用；如以后需要，在 GitHub 仓库填入 `WECOM_WEBHOOK_URL`，然后触发工作流并把 `push` 选为 `true` 验收即可。仓库改名后，若曾在 Variables 里手动设置过 `DASHBOARD_URL`，需同步改为 `https://beandarryl379.github.io/news-Lanfanger/`；未设置过则无需处理，工作流会自动取新仓库名。
 
@@ -216,8 +217,8 @@ https://<你的用户名>.github.io/<仓库名>/
 ## 定时任务说明
 
 - Workflow 文件：[.github/workflows/update-dashboard.yml](.github/workflows/update-dashboard.yml)
-- cron：`0 1,13 * * *`（UTC）= 北京时间每天 **09:00** 与 **21:00**。
-- **GitHub Actions 的定时不是秒级触发**：高峰期通常延迟几分钟到几十分钟，这是平台限制；如果需要严格整点，需要外接定时器（不在免费免服务器范围内）。
+- 主 cron：`0 1,13 * * *`（UTC）= 北京时间每天 **09:00** 与 **21:00**；补偿 cron：`25 * * * *`（每小时第 25 分检查一次是否漏更）。
+- **GitHub Actions 的定时不是准点保证**：高峰期可能延迟几分钟到几小时，甚至丢弃，这是平台限制；2027-01-02 的 09:00 档就被延迟到 15:39 才启动。现在 `preflight` 任务会读取 `site/data.json` 的 `generated_at`，与最近应生成的 09:00/21:00 档期比较：已经生成则直接跳过主任务，确实漏更才补跑；手动触发永远执行。若恰好遇到 GitHub 短时故障，仍可能晚于整点，需要严格整点只能外接定时器（不在本免费方案内）。
 - 定时运行按当前北京时间自动取最近一个早晚报：早报覆盖前一日 21:00（含）至当日 09:00（不含）；晚报覆盖当日 09:00（含）至 21:00（不含）。
 - 仓库连续 60 天无任何提交活动时，GitHub 可能自动禁用定时工作流；在 Actions 页面点 **Enable workflow** 即可恢复。
 - 手动触发可随时用 `mode=full` 做全量；手动触发默认 `push=false` 不打扰群，也支持按需推送。
@@ -314,7 +315,7 @@ GitHub Pages 在国内部分网络/地区可能较慢或间歇不可用。可选
 | 看板上没有“AI 解读”字样 | 本轮 AI 额度用尽或 Key 未配置，剩余条目为规则摘要 | 看板顶部/卡片会标记“规则摘要”；下轮会按重要度优先继续处理尚未 AI 的条目 |
 | 国内打开 GitHub Pages 很慢/打不开 | 网络可达性问题 | 使用上文 Cloudflare Pages 镜像或自定义域名；也可用其他静态托管镜像 `site/` 目录 |
 | 手动触发的“Run workflow”按钮灰色 | 没有仓库写权限（非仓库管理员/协作者）或 fork 仓库 | 用仓库管理员账号操作；fork 仓库默认禁用工作流，需在 Actions 页面确认启用 |
-| 定时任务未准点执行 | GitHub Actions 定时队列延迟、仓库 60 天无活动被禁用 | 属平台行为；在 Actions 页面启用工作流；要求严格准点需外部定时器（不在本免费方案内） |
+| 定时任务未准点执行 | GitHub Actions 定时队列延迟或丢弃、仓库 60 天无活动被禁用 | 工作流已增加每小时 `:25` 的漏更补偿检查；若仍长时间未更新，先看 Actions 最近运行是否成功；在 Actions 页面确认工作流已启用；要求严格整点需外部定时器（不在本免费方案内） |
 | Windows 本地运行报 `Activate.ps1` 无法加载 | PowerShell 执行策略限制 | 不要激活脚本，直接使用 `.\.venv\Scripts\python.exe` 执行命令（本 README 全部这样写） |
 | pip 安装很慢 | 默认源网络问题 | 可在 `pip install` 后加 `-i https://pypi.tuna.tsinghua.edu.cn/simple` |
 
@@ -325,7 +326,7 @@ GitHub Pages 在国内部分网络/地区可能较慢或间歇不可用。可选
 ## 验收清单映射
 
 1. 公网链接：已上线并在公网实测 `https://beandarryl379.github.io/news-Lanfanger/`，桌面 1440px 与手机 390px 均可打开、真实渲染、可分享；公开只读，不展示密钥。
-2. 每天 09:00/21:00 更新 + 微信摘要：Actions cron `0 1,13 * * *` 已随默认分支生效，并已手动运行成功一次；WeCom 推送代码与测试已完成；仍需配置 `WECOM_WEBHOOK_URL`（以及启用 AI 的 `DEEPSEEK_API_KEY`）才能收到真实推送。
+2. 每天 09:00/21:00 更新 + 微信摘要：Actions 主 cron `0 1,13 * * *` 与每小时漏更补偿检查已随默认分支生效，schedule 真实触发过一次（被 GitHub 延迟约 6 小时 39 分，随后自动更新并部署成功）；WeCom 推送代码与测试已完成；仍需配置 `WECOM_WEBHOOK_URL` 才能收到真实微信推送。
 3. 每条资讯核心事实与行业/板块/个股解读：已实现；无明确个股显示“未明确对应个股”；测试与真实数据审计覆盖 AI 编造代码拦截、本地表回填、全称子串/歧义名称/数据来源名误关联拦截。
 4. 行业、板块、个股、关键词筛选与搜索：已实现，移动端折叠筛选面板；浏览器自动检查通过。
 5. 更新时间、来源链接、免责声明：看板页头/页脚、卡片详情与推送均包含。
@@ -334,10 +335,10 @@ GitHub Pages 在国内部分网络/地区可能较慢或间歇不可用。可选
 
 ## 我需要你配合的最小事项
 
-仓库与看板已经上线。我无法代替你登录企业微信后台创建机器人或替你保存私人密钥。要验证真实 AI 解读与微信推送，只剩以下操作：
+仓库、看板与真实 AI 解读已经上线。我无法代替你登录企业微信后台创建机器人或替你保存私人密钥；微信推送是可选项，只有需要接收群消息时才需要做以下操作：
 
-1. 打开 https://github.com/beandarryl379/news-Lanfanger → **Settings → Secrets and variables → Actions**，在 **Secrets** 中新增 `DEEPSEEK_API_KEY` 与 `WECOM_WEBHOOK_URL`（密钥只在 GitHub 网页里填写，不要发到聊天或截图里）。
+1. 打开 https://github.com/beandarryl379/news-Lanfanger → **Settings → Secrets and variables → Actions**，在 **Secrets** 中新增 `WECOM_WEBHOOK_URL`（密钥只在 GitHub 网页里填写，不要发到聊天或截图里；`DEEPSEEK_API_KEY` 已配置，无需重复添加）。
 2. 打开仓库 **Actions → Update finance dashboard → Run workflow**：Branch `main`，`mode` 选 `auto`，`push` 选 `true`，点击 **Run workflow**。
-3. 等待 `Collect, analyze, build and commit` 与 `Deploy to GitHub Pages` 都变绿；打开上面公网链接确认“AI 深度解读”覆盖数大于 0，并在企业微信群确认收到早晚报摘要。若任何步骤报红，把运行链接或报错日志发我继续排查。
+3. 等待 `Collect, analyze, build and commit` 与 `Deploy to GitHub Pages` 都变绿，并在企业微信群确认收到早晚报摘要。若任何步骤报红，把运行链接或报错日志发我继续排查。
 
-在此配置之前，公开看板以规则摘要模式正常运行，只是不产生真实 AI 调用和微信推送；本项目的本地版本也可用 `python -m app.cli serve` 查看。
+即使不配置微信推送，公开看板也会继续按早晚报时间自动更新；本项目的本地版本也可用 `python -m app.cli serve` 查看。
