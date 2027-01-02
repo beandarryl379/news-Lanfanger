@@ -12,12 +12,20 @@ import requests
 
 from .config import AppConfig
 from .fallback import (
+    ANALYSIS_VERSION,
     CONFIDENCES,
     DIRECTIONS,
     DISCLAIMER,
+    IMPACT_LEVELS,
+    IMPORTANCE_LEVELS,
     NO_STOCK_TEXT,
+    RELEVANCES,
     STRENGTHS,
+    core_fact_repeats_title,
+    derive_impact_level,
+    detect_industries,
     detect_stock_mentions,
+    importance_number,
 )
 from .utils import dedupe_preserve_order, normalize_whitespace, parse_json_loose, truncate_text
 
@@ -65,23 +73,42 @@ def validate_ai_item(raw: Any, cluster: dict[str, Any], config: AppConfig) -> di
     core_fact = _normalize_text(raw.get("core_fact"))
     if not core_fact:
         raise ValidationError("core_fact 为空")
-    if len(core_fact) > 40:
-        core_fact = truncate_text(core_fact, 40)
+    if len(core_fact) < 40:
+        raise ValidationError("core_fact 过短，需写清事件、结论或影响")
+    if len(core_fact) > 140:
+        raise ValidationError("core_fact 超过 140 字，请压缩到建议的 50-80 字")
+    if core_fact_repeats_title(core_fact, str(cluster.get("title") or "")):
+        raise ValidationError("core_fact 只是复述标题，缺少信息增量")
     direction = _normalize_text(raw.get("direction"))
     if direction not in DIRECTIONS:
         raise ValidationError(f"direction 非法：{direction}")
-    try:
-        importance = int(raw.get("importance"))
-    except (TypeError, ValueError) as exc:
-        raise ValidationError("importance 不是整数") from exc
-    if isinstance(raw.get("importance"), bool) or not 1 <= importance <= 5:
-        raise ValidationError("importance 超出 1-5")
-    strength = _normalize_text(raw.get("strength"))
-    if strength not in STRENGTHS:
-        raise ValidationError(f"strength 非法：{strength}")
+    importance_level = _normalize_text(raw.get("importance_level")).upper()
+    if importance_level not in IMPORTANCE_LEVELS:
+        raise ValidationError(f"importance_level 非法：{importance_level or '空'}")
+    importance = importance_number(importance_level)
+    sector_impact = _normalize_text(raw.get("sector_impact"))
+    if sector_impact not in STRENGTHS:
+        raise ValidationError(f"sector_impact 非法：{sector_impact or '空'}")
+    impact_raw = _normalize_text(raw.get("impact_level")).upper()
+    if impact_raw:
+        if impact_raw not in IMPACT_LEVELS:
+            raise ValidationError(f"impact_level 非法：{impact_raw}")
+        impact_level = impact_raw
+    else:
+        impact_level = derive_impact_level(importance_level, sector_impact)
     confidence = _normalize_text(raw.get("confidence"))
     if confidence not in CONFIDENCES:
         raise ValidationError(f"confidence 非法：{confidence}")
+    stock_impact = _normalize_text(raw.get("stock_impact"))
+    if stock_impact not in STRENGTHS:
+        raise ValidationError(f"stock_impact 非法：{stock_impact or '空'}")
+    relevance = _normalize_text(raw.get("relevance"))
+    if relevance not in RELEVANCES:
+        raise ValidationError(f"relevance 非法：{relevance or '空'}")
+    driver_event = _normalize_text(raw.get("driver_event"))
+    if not driver_event:
+        raise ValidationError("driver_event 为空")
+    driver_event = truncate_text(driver_event, 120)
     logic = _normalize_text(raw.get("logic"))
     sentence_count = _sentence_count(logic)
     if not logic or sentence_count < 2 or sentence_count > 3:
@@ -91,34 +118,42 @@ def validate_ai_item(raw: Any, cluster: dict[str, Any], config: AppConfig) -> di
         raise ValidationError("risks 为空")
     risks = truncate_text(risks, 180)
 
+    source_text = f"{cluster.get('title', '')} {cluster.get('summary', '')}"
     industry_names = set(config.industry_names)
     sector_to_industry: dict[str, str] = {}
     for industry in config.industries:
         for sector in industry.get("sectors", []):
             sector_to_industry.setdefault(str(sector), str(industry["name"]))
+    for tag in config.sector_tags:
+        if tag.get("industry") in industry_names:
+            sector_to_industry.setdefault(str(tag["name"]), str(tag["industry"]))
+            for alias in tag.get("aliases", []):
+                sector_to_industry.setdefault(str(alias), str(tag["industry"]))
     industries: list[str] = []
     for value in _as_list(raw.get("industries"), "industries"):
         name = _normalize_text(value)
-        if name not in industry_names and name in sector_to_industry:
-            name = sector_to_industry[name]
+        if name not in industry_names:
+            canonical = config.sector_alias_map.get(name, name)
+            if canonical in sector_to_industry:
+                name = sector_to_industry[canonical]
+            elif name in sector_to_industry:
+                name = sector_to_industry[name]
         if name in industry_names and name not in industries:
             industries.append(name)
         if len(industries) >= 3:
             break
-    sectors: list[str] = []
-    for value in _as_list(raw.get("sectors"), "sectors"):
-        sector = _normalize_text(value)
-        if sector and sector not in sectors and len(sector) <= 40:
-            sectors.append(sector)
-        if len(sectors) >= 6:
-            break
+    if not industries:
+        industries = detect_industries(source_text, config)[0][:3]
+    sectors = config.canonical_sectors(_as_list(raw.get("sectors"), "sectors"))
+    if not sectors:
+        sectors = detect_industries(source_text, config)[1][:4]
+    sectors = sectors[:6]
 
     stock_by_name = {
         str(stock.get("name") or ""): str(stock.get("code") or "")
         for stock in config.stocks
         if str(stock.get("code") or "").isdigit() and len(str(stock.get("code"))) == 6
     }
-    source_text = f"{cluster.get('title', '')} {cluster.get('summary', '')}"
     # Only companies explicitly detectable in the source are allowed. The
     # shared detector also filters ambiguous common words and substrings of
     # longer legal names (e.g. “华微电子” inside “晶华微电子股份有限公司”).
@@ -153,6 +188,8 @@ def validate_ai_item(raw: Any, cluster: dict[str, Any], config: AppConfig) -> di
         })
         if len(stocks) >= 12:
             break
+    if not stocks:
+        stock_impact = "弱"
 
     return {
         "id": cluster_id,
@@ -163,17 +200,24 @@ def validate_ai_item(raw: Any, cluster: dict[str, Any], config: AppConfig) -> di
         "published_at": cluster.get("published_at") or "",
         "core_fact": core_fact,
         "importance": importance,
+        "importance_level": importance_level,
+        "impact_level": impact_level,
         "direction": direction,
         "industries": industries,
         "sectors": sectors,
         "stocks": stocks,
         "logic": logic,
-        "strength": strength,
+        "strength": sector_impact,
+        "sector_impact": sector_impact,
+        "stock_impact": stock_impact,
+        "relevance": relevance,
+        "driver_event": driver_event,
         "confidence": confidence,
         "risks": risks,
         "disclaimer": DISCLAIMER,
         "analysis_mode": "ai",
         "is_degraded": False,
+        "analysis_version": ANALYSIS_VERSION,
     }
 
 
@@ -266,7 +310,11 @@ class DeepSeekClient:
             '{"items":[...]}，不要输出 Markdown 或解释文字。'
             "allowed_industries 是允许使用的标准行业名称列表。\n"
             + json.dumps(
-                {"allowed_industries": list(self.config.industry_names), "items": items},
+                {
+                    "allowed_industries": list(self.config.industry_names),
+                    "allowed_sectors": list(self.config.sector_names),
+                    "items": items,
+                },
                 ensure_ascii=False,
             )
         )

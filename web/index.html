@@ -1,200 +1,193 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0e1a2b">
-  <meta name="description" content="A股财经情报看板：每日北京时间 09:00 与 21:00 自动汇总国内重大财经新闻、产业进展与全球重要事件，AI 解读利好行业、板块与关联个股。仅供信息参考，不构成投资建议。">
-  <title>A股财经情报看板 · 每日早晚报</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <meta name="theme-color" content="#0b1f3a">
+  <meta name="description" content="每日全球财经情报：移动端优先的财经行业情报看板，洞察政策、产业与板块传导。">
+  <title>每日全球财经情报</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">跳到主要内容</a>
-
-  <header class="site-header">
-    <div class="shell header-inner">
-      <a class="brand" href="#" aria-label="A股财经情报看板 首页">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="32" height="32" fill="none">
-            <rect width="32" height="32" rx="9" fill="#b42318"/>
-            <path d="M8 21.5 13 16l3.5 3.2L24 10" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M19.5 10H24v4.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 17l5-5 4 3 7-8"></path>
+              <path d="M15 7h4v4"></path>
+            </svg>
+          </span>
+          <div class="brand-copy">
+            <h1>每日全球财经情报</h1>
+            <p class="updated-line">更新时间：<time id="updatedAt">--</time>（北京时间）</p>
+          </div>
+        </div>
+        <button class="share-btn" id="shareButton" type="button" aria-label="复制本页链接">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="2.5"></circle>
+            <circle cx="6" cy="12" r="2.5"></circle>
+            <circle cx="18" cy="19" r="2.5"></circle>
+            <path d="M8.2 10.9l7.6-4.5M8.2 13.1l7.6 4.5"></path>
           </svg>
-        </span>
-        <span class="brand-text">
-          <strong>A股财经情报</strong>
-          <small>每日早晚报 · 北京时间</small>
-        </span>
-      </a>
-      <div class="header-actions">
-        <button class="icon-btn" id="shareBtn" type="button" aria-label="复制看板链接" title="复制看板链接">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>
           <span>分享</span>
         </button>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <main id="main" class="shell">
-    <section class="hero" aria-labelledby="heroTitle">
-      <div class="hero-grid" aria-hidden="true"></div>
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="pulse-dot"></span> 每日全球财经情报 · 北京时间</p>
-        <h1 id="heroTitle">看清政策风向，<br><em>读懂产业传导。</em></h1>
-        <p class="hero-desc">汇总国内重大财经新闻、行业进展与影响全球市场的关键事件。从政策、监管到产业链，逐条提取核心事实，梳理利好方向与潜在风险。</p>
-        <div class="hero-update">
-          <span class="update-chip" id="updateChip">正在读取数据…</span>
-          <span class="update-note">北京时间每日 09:00 / 21:00 自动更新</span>
+    <main class="app-main" id="main">
+      <section class="calendar-section" aria-label="近15日日历">
+        <div class="section-heading">
+          <h2>近15日</h2>
+          <p>点击日期回看 · <span class="gold-dot inline-dot" aria-hidden="true"></span> 极其重要事件</p>
         </div>
-      </div>
+        <div class="calendar-scroll" id="calendarStrip" role="group" aria-label="近15日日期导航"></div>
+      </section>
 
-      <div class="hero-stats" aria-label="看板概览">
-        <div class="stat-card">
-          <span class="stat-label">今日重要</span>
-          <strong class="stat-value" id="statImportant">—</strong>
-          <span class="stat-note">按政策与影响力排序</span>
-        </div>
-        <div class="stat-card stat-card--positive">
-          <span class="stat-label"><i class="dot dot--red"></i>利好信号</span>
-          <strong class="stat-value" id="statPositive">—</strong>
-          <span class="stat-note">资讯解读方向统计</span>
-        </div>
-        <div class="stat-card stat-card--negative">
-          <span class="stat-label"><i class="dot dot--green"></i>利空信号</span>
-          <strong class="stat-value" id="statNegative">—</strong>
-          <span class="stat-note">风险与压制因素</span>
-        </div>
-        <div class="stat-card stat-card--ai">
-          <span class="stat-label">解读覆盖</span>
-          <strong class="stat-value" id="statCoverage">—</strong>
-          <span class="stat-note" id="statCoverageNote">AI 深度解读 / 全部资讯</span>
-        </div>
-      </div>
-    </section>
+      <section class="event-panel" id="eventPanel" aria-live="polite" hidden></section>
 
-    <section class="toolbar" aria-label="检索与筛选">
-      <div class="search-row">
-        <label class="search-box" for="searchInput">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
-          <input id="searchInput" type="search" placeholder="搜索关键词、行业、个股名称或代码…" autocomplete="off" enterkeyhint="search">
-          <kbd class="search-hint" aria-hidden="true">/</kbd>
-        </label>
+      <section class="dashboard-strip" id="dashboardStrip" aria-label="当日概览"></section>
+
+      <div class="rule-notice" id="ruleNotice" hidden></div>
+
+      <nav class="channel-tabs" id="channelTabs" aria-label="资讯频道"></nav>
+
+      <section class="toolbar" aria-label="搜索与筛选">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+          </svg>
+          <input id="searchInput" type="search" autocomplete="off" placeholder="搜索行业、板块、个股或关键词" aria-label="搜索资讯">
+          <button class="search-clear" id="searchClear" type="button" aria-label="清空搜索" hidden>×</button>
+        </div>
         <button class="filter-toggle" id="filterToggle" type="button" aria-expanded="false" aria-controls="filterPanel">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M7 12h10M10 17h4"></path>
+          </svg>
           <span>筛选</span>
           <span class="filter-count" id="filterCount" hidden>0</span>
         </button>
-      </div>
+      </section>
 
-      <div class="filter-panel" id="filterPanel">
-        <label class="select-field">
-          <span>方向</span>
-          <select id="directionFilter" aria-label="按方向筛选">
-            <option value="">全部方向</option>
-            <option value="利好">利好</option>
-            <option value="利空">利空</option>
-            <option value="中性">中性</option>
-            <option value="混合">混合</option>
-          </select>
-        </label>
-        <label class="select-field">
-          <span>利好行业</span>
-          <select id="industryFilter" aria-label="按利好行业筛选">
-            <option value="">全部行业</option>
-          </select>
-        </label>
-        <label class="select-field">
-          <span>利好板块</span>
-          <select id="sectorFilter" aria-label="按利好板块筛选">
-            <option value="">全部板块</option>
-          </select>
-        </label>
-        <label class="select-field">
-          <span>关联个股</span>
-          <select id="stockFilter" aria-label="按关联个股筛选">
-            <option value="">全部个股</option>
-          </select>
-        </label>
-        <button class="clear-btn" id="clearFilters" type="button" hidden>清除全部筛选</button>
-      </div>
-
-      <div class="active-filters" id="activeFilters" aria-live="polite"></div>
-    </section>
-
-    <nav class="tabs" id="tabs" role="tablist" aria-label="看板栏目">
-      <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="important">
-        <span>今日重要</span><span class="tab-count" data-count="important">—</span>
-      </button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="morning">
-        <span>早报</span><span class="tab-count" data-count="morning">—</span>
-      </button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="evening">
-        <span>晚报</span><span class="tab-count" data-count="evening">—</span>
-      </button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="all">
-        <span>全部资讯</span><span class="tab-count" data-count="all">—</span>
-      </button>
-    </nav>
-
-    <section class="content-head" id="contentHead" aria-live="polite"></section>
-    <section class="feed" id="feed" aria-live="polite" aria-busy="true">
-      <div class="loading-grid" aria-label="正在加载">
-        <div class="skeleton skeleton--hero"></div>
-        <div class="skeleton"></div>
-        <div class="skeleton"></div>
-        <div class="skeleton"></div>
-      </div>
-    </section>
-    <div class="load-more-wrap" id="loadMoreWrap" hidden>
-      <button class="load-more-btn" id="loadMore" type="button">加载更多资讯</button>
-    </div>
-
-    <section class="sources-section" aria-labelledby="sourcesTitle">
-      <details class="sources-panel" id="sourcesPanel">
-        <summary>
-          <span class="sources-summary-main">
-            <span class="sources-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2Z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg>
-            </span>
-            <span>
-              <strong id="sourcesTitle">信源与运行状态</strong>
-              <small id="sourcesSummary">查看本次抓取结果与数据来源</small>
-            </span>
-          </span>
-          <span class="sources-chevron" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
-          </span>
-        </summary>
-        <div class="sources-body">
-          <p class="sources-note">抓取失败或暂无更新时，看板会继续展示上次成功的数据，不会清空。所有信源均为公开可访问内容，不抓取登录或付费墙内容。</p>
-          <div class="sources-grid" id="sourcesGrid"></div>
+      <section class="filters-panel" id="filterPanel" hidden aria-label="板块与重要等级筛选">
+        <div class="filter-selects">
+          <label class="filter-select">
+            <span>行业</span>
+            <select id="industryFilter" aria-label="按行业筛选"></select>
+          </label>
+          <label class="filter-select">
+            <span>关联个股</span>
+            <select id="stockFilter" aria-label="按关联个股筛选"></select>
+          </label>
         </div>
-      </details>
-    </section>
-
-    <footer class="site-footer">
-      <div class="footer-brand">
-        <span class="brand-mark brand-mark--small" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="26" height="26" fill="none"><rect width="32" height="32" rx="9" fill="#b42318"/><path d="M8 21.5 13 16l3.5 3.2L24 10" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </span>
-        <div>
-          <strong>A股财经情报看板</strong>
-          <p id="footerMeta">资讯聚合与解读工具，所有时间均为北京时间。</p>
+        <div class="filter-block">
+          <div class="filter-block-head">
+            <h3>细分板块 <span>可多选</span></h3>
+            <button class="text-btn" id="clearSectors" type="button">清空板块</button>
+          </div>
+          <div class="sector-cloud" id="sectorCloud"></div>
+          <button class="more-sectors" id="moreSectors" type="button"></button>
         </div>
-      </div>
-      <p class="disclaimer" id="globalDisclaimer">本内容由AI基于公开信息生成，仅供信息参考，不构成投资建议。市场有风险，决策需独立判断。</p>
-      <p class="footer-fineprint">仅做公开资讯聚合与解读，不提供买卖点，不承诺收益，不构成任何投资建议。个股信息仅基于资讯明确提及或强关联内容，不构成推荐。</p>
-    </footer>
+        <div class="filter-block">
+          <div class="filter-block-head">
+            <h3>重要等级 <span>单选</span></h3>
+            <button class="text-btn" id="clearLevel" type="button">不限等级</button>
+          </div>
+          <div class="level-cloud" id="levelCloud"></div>
+        </div>
+      </section>
 
-    <div class="to-top" id="toTop">
-      <button class="to-top-btn" type="button" aria-label="返回顶部" title="返回顶部">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
-      </button>
+      <div class="active-filters" id="activeFilters" hidden></div>
+
+      <section class="feed-head" id="feedHead"></section>
+
+      <section class="feed" id="feed" aria-live="polite"></section>
+
+      <section class="table-section" id="tableSection" hidden aria-label="当日利好可视化表格">
+        <div class="table-intro">
+          <div>
+            <h2>当日利好可视化表格</h2>
+            <p>汇总方向为“利好”的条目，默认展示 P0–P2 重要级别，按影响等级与相关性给出梯度；可在下方切换查看全部级别。没有明确相关个股时不强行关联。</p>
+          </div>
+          <div class="table-intro-actions">
+            <span class="table-count" id="tableCount"></span>
+            <div class="table-export-actions" role="group" aria-label="导出当前筛选后的表格">
+              <button class="export-btn" id="exportCsv" type="button" title="导出当前筛选结果，可用 Excel 打开">导出 Excel/CSV</button>
+              <button class="export-btn" id="exportJson" type="button" title="导出当前筛选结果为 JSON">导出 JSON</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-controls" id="tableControls">
+          <label>细分板块
+            <select id="tableSector" aria-label="按细分板块筛选表格"></select>
+          </label>
+          <label>影响等级
+            <select id="tableImpact" aria-label="按影响等级筛选表格"></select>
+          </label>
+          <label>相关性
+            <select id="tableRelevance" aria-label="按相关性筛选表格"></select>
+          </label>
+          <label>重要程度
+            <select id="tableImportance" aria-label="按重要程度筛选表格">
+              <option value="important" selected>仅 P0–P2（重要）</option>
+              <option value="all">全部级别（含一般）</option>
+              <option value="p0">仅 P0 极其重要</option>
+            </select>
+          </label>
+          <label>排序方式
+            <select id="tableSort" aria-label="表格排序方式">
+              <option value="impact">影响等级优先</option>
+              <option value="relevance">相关性优先</option>
+              <option value="time">最新发布优先</option>
+              <option value="board">按板块名称</option>
+            </select>
+          </label>
+          <button class="text-btn table-reset" id="tableReset" type="button">重置表格筛选</button>
+        </div>
+        <div class="table-scroll" id="tableScroll" tabindex="0" aria-label="利好表格，可左右滑动"></div>
+        <div class="table-more-wrap" id="tableMoreWrap" hidden></div>
+        <p class="table-hint">手机端可左右滑动表格查看全部字段，点击任意一行查看完整解读。</p>
+      </section>
+
+      <section class="empty-state" id="emptyState" hidden></section>
+
+      <footer class="app-footer">
+        <p class="disclaimer" id="disclaimer"></p>
+        <div class="footer-actions">
+          <button class="text-btn" id="openSources" type="button">数据来源与运行状态</button>
+          <button class="text-btn" id="openPushPreview" type="button">推送预览</button>
+          <button class="text-btn" id="openAbout" type="button">看板说明</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+
+  <aside class="detail-sheet" id="detailSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="sheet-inner">
+      <div class="sheet-topbar">
+        <span class="sheet-kicker">资讯解读</span>
+        <button class="sheet-close" id="detailClose" type="button" aria-label="关闭详情">×</button>
+      </div>
+      <div id="detailBody"></div>
     </div>
-  </main>
+  </aside>
+
+  <aside class="detail-sheet info-sheet" id="infoSheet" role="dialog" aria-modal="true" aria-labelledby="infoTitle" hidden>
+    <div class="sheet-inner">
+      <div class="sheet-topbar">
+        <span class="sheet-kicker" id="infoTitle">数据来源与运行状态</span>
+        <button class="sheet-close" id="infoClose" type="button" aria-label="关闭信息面板">×</button>
+      </div>
+      <div id="infoBody"></div>
+    </div>
+  </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><div class="noscript">本看板需要启用 JavaScript 才能浏览。所有内容只读，不收集个人信息。</div></noscript>
+  <script src="./app.js" defer></script>
 </body>
 </html>

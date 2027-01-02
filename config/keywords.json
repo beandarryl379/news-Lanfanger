@@ -53,6 +53,13 @@
     "债务危机", "禁运", "全面制裁", "tariff hike", "hikes tariffs", "export ban", "bankruptcy",
     "recession", "crash", "plunge", "default", "downgrade to sell", "emergency rate hike", "turmoil"
   ],
+  "global_leader_keywords": [
+    "英伟达", "Nvidia", "台积电", "TSMC", "ASML", "苹果", "Apple", "特斯拉", "Tesla",
+    "微软", "Microsoft", "谷歌", "Google", "Alphabet", "Meta", "OpenAI", "亚马逊", "Amazon",
+    "三星", "SK海力士", "美光", "博通", "Broadcom", "高通", "Qualcomm", "英特尔", "Intel", "AMD",
+    "美联储", "Federal Reserve", "FOMC", "鲍威尔", "Powell", "OPEC", "IMF", "世界银行", "World Bank",
+    "SEC", "美国证券交易委员会"
+  ],
   "global_impact_keywords": [
     "Fed", "Federal Reserve", "FOMC", "Powell", "interest rate", "rate cut", "rate hike", "inflation",
     "CPI", "PCE", "payrolls", "jobs report", "unemployment", "Treasury", "bond yield", "yields",

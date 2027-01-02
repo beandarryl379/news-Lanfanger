@@ -9,9 +9,10 @@ from typing import Any
 from .ai import AIError, DeepSeekClient
 from .config import BEIJING_TZ, AppConfig, load_config, now_beijing, to_iso
 from .dedupe import cluster_articles
-from .digest import rank_analyses, select_push_digest
+from .digest import auto_push_due, rank_analyses, select_push_digest
 from .fallback import build_rule_analysis
 from .fetchers import fetch_all
+from .filters import filter_clusters, filter_public_items
 from .generator import generate_site
 from .storage import Database
 from .utils import to_unix
@@ -92,6 +93,9 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
     started_monotonic = time.monotonic()
     stats: dict[str, Any] = {
         "fetched_articles": 0,
+        "filtered_fetched": 0,
+        "filtered_clusters": 0,
+        "legacy_reset": 0,
         "source_results": {},
         "source_success": 0,
         "source_failed": 0,
@@ -142,9 +146,16 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
         stats["source_empty"] = sum(1 for r in source_results if r.status == "empty")
         stats["fetched_articles"] = len(items)
 
-        # 2) Persist newly fetched articles.
-        if items:
-            db.upsert_articles([item.as_article() for item in items])
+        # 2) Filter pure single-stock housekeeping before storage/AI. Config
+        # changes are logged with the exact matched rule so the user can tune
+        # false positives and false negatives from Actions logs.
+        fetched_articles = [item.as_article() for item in items]
+        kept_articles, removed_articles = filter_public_items(fetched_articles, config)
+        stats["filtered_fetched"] = len(removed_articles)
+        if kept_articles:
+            db.upsert_articles(kept_articles)
+        for entry in removed_articles[:50]:
+            log.info("过滤个股琐事（采集阶段） %s：%s", entry["title"], entry["reason"])
 
         # 3) Re-cluster the retained 30-day corpus so cross-run, cross-source
         # duplicates get one stable event and an AI cache hit next time.
@@ -153,12 +164,21 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
         db.prune(retention_days, now_ts)
         recent = db.get_recent_articles(days=retention_days, now_ts=now_ts, limit=3000)
         clusters = cluster_articles(recent, config, to_iso(started_at))
+        all_cluster_count = len(clusters)
+        clusters, removed_clusters = filter_clusters(clusters, config)
+        stats["filtered_clusters"] = len(removed_clusters)
+        stats["clusters_before_filter"] = all_cluster_count
+        stats["filtered_examples"] = (removed_articles[:8] + removed_clusters[:8])[:16]
+        for entry in removed_clusters[:50]:
+            log.info("过滤个股琐事（聚类阶段） %s：%s", entry["title"], entry["reason"])
         db.upsert_events(clusters, started_iso)
-        if clusters:
-            removed = db.remove_stale_events(
-                [str(cluster["event_cluster_id"]) for cluster in clusters]
-            )
-            stats["stale_events_removed"] = removed["events"]
+        # Always reconcile: if every event in the window is filtered, the
+        # events/analyses tables must become empty instead of showing stale rows.
+        removed = db.remove_stale_events(
+            [str(cluster["event_cluster_id"]) for cluster in clusters],
+            allow_empty=True,
+        )
+        stats["stale_events_removed"] = removed["events"]
         stats["clusters"] = len(clusters)
         cluster_by_id = {str(cluster["event_cluster_id"]): cluster for cluster in clusters}
 
@@ -170,6 +190,19 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
             if existing is None:
                 db.save_analysis(cluster_id, build_rule_analysis(cluster, config), started_iso)
                 stats["rule_created"] += 1
+            elif int(existing.get("analysis_version") or 1) < 2:
+                # Phase-2 contract (long informative core_fact + gradient
+                # fields) is intentionally not mixed with v1 cached results.
+                # Rebuild instantly from rules, then let the AI budget upgrade
+                # the highest-ranked items; no old AI output is displayed with
+                # missing fields.
+                rebuilt = (
+                    _degraded_analysis(cluster, config)
+                    if existing.get("analysis_mode") == "rule_failed"
+                    else build_rule_analysis(cluster, config)
+                )
+                db.save_analysis(cluster_id, rebuilt, started_iso)
+                stats["legacy_reset"] += 1
             elif existing.get("analysis_mode") == "ai":
                 updated = _refreshed(existing, cluster)
                 if any(updated.get(key) != existing.get(key)
@@ -186,8 +219,10 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
                     rebuilt = build_rule_analysis(cluster, config)
                 content_fields = (
                     "title", "source", "url", "published_at", "core_fact", "importance",
-                    "direction", "industries", "sectors", "stocks", "logic", "strength",
-                    "confidence", "risks", "analysis_mode", "is_degraded",
+                    "importance_level", "impact_level", "direction", "industries",
+                    "sectors", "stocks", "logic", "strength", "sector_impact",
+                    "stock_impact", "relevance", "driver_event", "confidence",
+                    "risks", "analysis_mode", "is_degraded", "analysis_version",
                 )
                 if any(rebuilt.get(key) != existing.get(key) for key in content_fields):
                     db.save_analysis(cluster_id, rebuilt, started_iso)
@@ -242,7 +277,7 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
                         for cluster in batch_clusters:
                             db.save_analysis(
                                 cluster["event_cluster_id"],
-                                build_rule_analysis(cluster, config),
+                                _degraded_analysis(cluster, config),
                                 to_iso(now_beijing()),
                             )
                         continue
@@ -313,9 +348,12 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
         finished_now = now_beijing() if now is None else now
         payload = generate_site(config, db, now=finished_now, mode=mode)
 
-        # 7) WeCom push according to policy. Auto = scheduled runs only.
-        should_push = config.settings.get("push", {}).get("enabled", True) and (
-            push_policy == "always" or (push_policy == "auto" and trigger == "schedule")
+        # 7) WeCom push according to policy. Auto = the daily summary at
+        # 21:00 Beijing only; manual workflow runs can still opt into push.
+        push_enabled = config.settings.get("push", {}).get("enabled", True)
+        schedule_summary_due = trigger == "schedule" and auto_push_due(finished_now, config)
+        should_push = push_enabled and (
+            push_policy == "always" or (push_policy == "auto" and schedule_summary_due)
         )
         if should_push:
             digest = select_push_digest(payload["digests"], finished_now, trigger)
@@ -327,7 +365,12 @@ def run_pipeline(config: AppConfig | None = None, mode: str = "auto",
             db.set_meta(push_log)
             payload = generate_site(config, db, now=finished_now, mode=mode)
         else:
-            reason = "推送策略为不推送" if not should_push else ""
+            if not push_enabled:
+                reason = "配置已关闭企业微信推送"
+            elif push_policy == "auto" and trigger == "schedule" and not schedule_summary_due:
+                reason = "非每日总结推送时段（北京时间 21:00）"
+            else:
+                reason = "推送策略为不推送"
             stats["push"] = {"status": "skipped", "reason": reason}
             if not should_push and (push_policy != "never"):
                 log.info("推送跳过（trigger=%s policy=%s）", trigger, push_policy)

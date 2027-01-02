@@ -7,6 +7,7 @@ from typing import Any
 import requests
 
 from .config import AppConfig, from_iso
+from .fallback import derive_importance_level, importance_number
 from .utils import format_bj
 
 LOGGER = logging.getLogger("briefing.wecom")
@@ -29,18 +30,35 @@ def _truncate_utf8(text: str, max_bytes: int, suffix: str = "…") -> str:
 
 def _item_line(index: int, item: dict[str, Any]) -> str:
     direction = item.get("direction") or "中性"
-    core_fact = str(item.get("core_fact") or item.get("title") or "").strip()
-    industries = item.get("industries") or []
-    industry_text = "、".join(str(value) for value in industries[:2]) or "未明确"
-    strength = item.get("strength") or "中"
+    title = str(item.get("title") or "").strip()
+    core_fact = str(item.get("core_fact") or "").strip()
+    if not core_fact:
+        core_fact = title
+    sectors = item.get("sectors") or []
+    if not sectors:
+        sectors = item.get("industries") or []
+    sector_text = "、".join(str(value) for value in sectors[:3]) or "未明确"
+    sector_impact = item.get("sector_impact") or item.get("strength") or "中"
     try:
-        importance = max(1, min(5, int(item.get("importance") or 3)))
+        level = str(item.get("importance_level") or "").upper()
+        if level not in ("P0", "P1", "P2", "P3"):
+            level = derive_importance_level(importance_number(item.get("importance")))
     except (TypeError, ValueError):
-        importance = 3
-    stars = "★" * importance + "☆" * (5 - importance)
+        level = "P2"
+    level_names = {"P0": "极其重要", "P1": "很重要", "P2": "重要", "P3": "一般"}
+    level_text = f"{level} {level_names.get(level, '')}".strip()
+    if level in ("P0", "P1"):
+        level_text = f"**{level_text}**"
+    relevance = item.get("relevance") or ""
+    meta = f"> 方向：**{direction}**｜重要度：{level_text}｜板块影响：{sector_impact}"
+    if relevance:
+        meta += f"｜相关性：{relevance}"
+    meta += f"｜板块：{sector_text}"
+    if title:
+        return f"{index}. **{title}**\n> {core_fact}\n{meta}"
     return (
         f"{index}. {core_fact}\n"
-        f"> 方向：**{direction}**｜强度：{strength}｜重要度：{stars}｜行业：{industry_text}"
+        f"{meta}"
     )
 
 
@@ -51,7 +69,8 @@ def build_push_messages(digest: dict[str, Any], config: AppConfig,
     max_pages = max(1, int(push.get("max_pages", 2)))
     header_reserved = 850
     body_budget = max(1200, max_bytes - header_reserved)
-    items = list(digest.get("items") or [])
+    top_n = max(1, int(config.settings.get("push", {}).get("top_n", 8)))
+    items = list(digest.get("items") or [])[:top_n]
     end = from_iso(digest.get("window_end"))
     date_text = format_bj(end, "%Y-%m-%d") if end else ""
     label = digest.get("label") or "财经摘要"

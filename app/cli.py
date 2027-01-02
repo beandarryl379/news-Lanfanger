@@ -3,14 +3,17 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
+from pathlib import Path
 from typing import Sequence
 
-from .config import load_config
-from .generator import generate_site
+from .config import load_config, now_beijing
+from .generator import build_public_data, generate_site
 from .logging_setup import setup_logging
 from .pipeline import run_pipeline
 from .storage import Database
+from .wecom import build_push_messages
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -44,6 +47,14 @@ def build_parser() -> argparse.ArgumentParser:
     gen = sub.add_parser("generate", help="仅用现有 SQLite 数据重新生成静态看板")
     add_common(gen)
     gen.add_argument("--mode", choices=["auto", "full"], default="full")
+
+    preview = sub.add_parser("preview-push", help="仅生成企业微信推送预览，不发送、不需要 Webhook")
+    add_common(preview)
+    preview.add_argument("--mode", choices=["daily", "latest", "slot", "full"], default="daily",
+                         help="daily=每日总结（默认，21:00 自动推送使用）；latest=最近 24 小时；slot=当前时段；full=全量精选")
+    preview.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    preview.add_argument("--output", default=None, help="可选：将预览写入文件")
+    preview.add_argument("--dashboard-url", default=None, help="可选：覆盖看板链接")
     return parser
 
 
@@ -75,6 +86,44 @@ def main(argv: Sequence[str] | None = None) -> int:
         payload = generate_site(config, db, mode=args.mode)
         meta = payload["meta"]
         print(f"已生成：{config.paths.site_dir}（{meta['total_analyses']} 条解读，AI {meta['ai_count']} 条 / 规则 {meta['rule_count']} 条）")
+        return 0
+
+    if args.command == "preview-push":
+        db = Database(config.paths.db_path)
+        analyses = db.get_public_analyses(limit=3000)
+        payload = build_public_data(
+            config, analyses, db.get_meta(), now_beijing(),
+            mode="full" if args.mode == "full" else "auto",
+        )
+        digest = payload["digests"][args.mode]
+        dashboard_url = (
+            args.dashboard_url
+            or os.getenv("DASHBOARD_URL")
+            or os.getenv("PUBLIC_DASHBOARD_URL")
+            or (payload.get("meta") or {}).get("dashboard_url")
+            or ""
+        ).strip()
+        messages = build_push_messages(digest, config, dashboard_url)
+        preview_payload = {
+            "digest_type": args.mode,
+            "label": digest.get("label") or "",
+            "window_start": digest.get("window_start") or "",
+            "window_end": digest.get("window_end") or "",
+            "pages": len(messages),
+            "messages": messages,
+            "webhook_configured": bool(os.getenv("WECOM_WEBHOOK_URL")),
+        }
+        if args.format == "json":
+            text = json.dumps(preview_payload, ensure_ascii=False, indent=2)
+        else:
+            text = "\n\n---\n\n".join(messages)
+        if args.output:
+            output_path = Path(args.output)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(text + "\n", encoding="utf-8")
+            print(f"已写入推送预览：{output_path}（{len(messages)} 页，模式 {args.mode}）")
+        else:
+            print(text)
         return 0
 
     if args.command == "serve":

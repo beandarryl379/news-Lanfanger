@@ -1,8 +1,14 @@
 {
-  "app_name": "A股财经情报看板",
+  "app_name": "每日全球财经情报",
   "timezone": "Asia/Shanghai",
   "retention_days": 30,
   "max_age_days": 30,
+  "display": {
+    "calendar_days": 15,
+    "today_top_n": 6,
+    "industry_focus_limit": 36,
+    "table_limit": 40
+  },
   "fetch": {
     "timeout_seconds": 15,
     "retries": 2,
@@ -16,37 +22,54 @@
     "min_title_chars": 8
   },
   "ranking": {
-    "importance_weight": 15,
-    "authority_weight": 4,
+    "importance_weight": 18,
+    "authority_weight": 3,
     "category_bonus": {
-      "official": 10,
-      "global": 3,
-      "domestic": 5,
-      "disclosure": 3
+      "official": 9,
+      "global": 5,
+      "domestic": 4,
+      "disclosure": 2,
+      "media": 0
     },
     "policy_bonus": 8,
     "breaking_bonus": 6,
+    "global_leader_bonus": 5,
     "strength_bonus": {
+      "极强": 7,
       "强": 4,
       "中": 2,
       "弱": 0
     },
-    "digest_top_n": 15,
-    "today_top_n": 4
+    "relevance_bonus": {
+      "极高": 4,
+      "高": 3,
+      "中": 1,
+      "低": 0
+    },
+    "level_bonus": {
+      "P0": 12,
+      "P1": 8,
+      "P2": 3,
+      "P3": 0
+    },
+    "digest_top_n": 8,
+    "today_top_n": 6
   },
   "ai": {
     "base_url": "https://api.deepseek.com",
     "model": "deepseek-flash",
     "batch_size": 4,
-    "max_batches_per_run": 10,
-    "max_items_per_run": 40,
+    "max_batches_per_run": 8,
+    "max_items_per_run": 32,
     "temperature": 0.2,
-    "max_tokens": 2400,
+    "max_tokens": 3600,
     "timeout_seconds": 90,
-    "max_summary_chars": 700
+    "max_summary_chars": 900
   },
   "push": {
-    "top_n": 15,
+    "enabled": true,
+    "daily_summary_hour": 21,
+    "top_n": 8,
     "max_pages": 2,
     "max_bytes": 3800,
     "timeout_seconds": 15

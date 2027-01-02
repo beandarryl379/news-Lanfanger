@@ -9,7 +9,7 @@ from typing import Sequence
 
 # Keep this module dependency-free: GitHub Actions runs it before `pip install`.
 BEIJING_TZ = timezone(timedelta(hours=8))
-EDITION_HOURS = (9, 21)
+EDITION_HOURS = (8, 12, 18, 21)
 
 
 def parse_datetime(value: str | datetime) -> datetime:
@@ -24,7 +24,7 @@ def parse_datetime(value: str | datetime) -> datetime:
 
 
 def latest_due_edition(now: datetime | None = None) -> datetime:
-    """Return the newest scheduled edition (09:00 or 21:00 Beijing) already due."""
+    """Return the newest scheduled slot (08:00/12:00/18:00/21:00 Beijing) already due."""
     current = parse_datetime(now or datetime.now(BEIJING_TZ))
     day = current.date()
     for hour in reversed(EDITION_HOURS):
@@ -67,7 +67,7 @@ def refresh_needed(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="判断定时任务是否仍需生成最新早晚报（已更新则跳过，用于错峰补跑）。"
+        description="判断定时任务是否仍需生成最新四时段看板（已更新则跳过，用于错峰补跑）。"
     )
     parser.add_argument("--data", default="site/data.json", help="看板静态数据文件")
     parser.add_argument("--event", default="schedule", help="GitHub 事件名；非 schedule 一律运行")

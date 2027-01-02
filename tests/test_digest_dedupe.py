@@ -4,7 +4,14 @@ from datetime import datetime
 
 from app.config import BEIJING_TZ, to_iso
 from app.dedupe import cluster_articles
-from app.digest import build_digest, digest_window, rank_analyses
+from app.digest import (
+    auto_push_due,
+    build_digest,
+    build_digests,
+    digest_window,
+    rank_analyses,
+    select_push_digest,
+)
 
 
 def make_article(title, url, source_name, source_id, authority, published, summary="摘要"):
@@ -54,18 +61,32 @@ def test_cluster_deduplicates_same_canonical_url(config):
 
 def test_digest_windows_follow_beijing_boundaries():
     morning_start, morning_end, label, complete = digest_window(
-        "morning", datetime(2027, 1, 1, 9, 0, tzinfo=BEIJING_TZ)
+        "slot", datetime(2027, 1, 1, 8, 0, tzinfo=BEIJING_TZ)
     )
-    assert label == "早报" and complete is True
+    assert label == "08:00 时段摘要" and complete is True
     assert to_iso(morning_start) == "2026-12-31T21:00:00+08:00"
-    assert to_iso(morning_end) == "2027-01-01T09:00:00+08:00"
+    assert to_iso(morning_end) == "2027-01-01T08:00:00+08:00"
+
+    noon_start, noon_end, label, complete = digest_window(
+        "slot", datetime(2027, 1, 1, 12, 0, tzinfo=BEIJING_TZ)
+    )
+    assert label == "12:00 时段摘要" and complete is True
+    assert to_iso(noon_start) == "2027-01-01T08:00:00+08:00"
+    assert to_iso(noon_end) == "2027-01-01T12:00:00+08:00"
 
     evening_start, evening_end, label, complete = digest_window(
-        "evening", datetime(2027, 1, 1, 21, 0, tzinfo=BEIJING_TZ)
+        "slot", datetime(2027, 1, 1, 18, 0, tzinfo=BEIJING_TZ)
     )
-    assert label == "晚报" and complete is True
-    assert to_iso(evening_start) == "2027-01-01T09:00:00+08:00"
-    assert to_iso(evening_end) == "2027-01-01T21:00:00+08:00"
+    assert label == "18:00 时段摘要" and complete is True
+    assert to_iso(evening_start) == "2027-01-01T12:00:00+08:00"
+    assert to_iso(evening_end) == "2027-01-01T18:00:00+08:00"
+
+    night_start, night_end, label, complete = digest_window(
+        "slot", datetime(2027, 1, 1, 21, 0, tzinfo=BEIJING_TZ)
+    )
+    assert label == "21:00 时段摘要" and complete is True
+    assert to_iso(night_start) == "2027-01-01T18:00:00+08:00"
+    assert to_iso(night_end) == "2027-01-01T21:00:00+08:00"
 
 
 def make_analysis(title, published, item_id="evt-1", importance=4, authority=4,
@@ -73,7 +94,9 @@ def make_analysis(title, published, item_id="evt-1", importance=4, authority=4,
     return {
         "id": item_id, "title": title, "core_fact": title, "published_at": to_iso(published),
         "importance": importance, "authority": authority, "source_category": category,
-        "strength": "强", "direction": "利好", "industries": industries or [config_name()],
+        "importance_level": "P1", "impact_level": "P1",
+        "strength": "强", "sector_impact": "强", "stock_impact": "强",
+        "relevance": "高", "direction": "利好", "industries": industries or [config_name()],
         "sectors": [], "stocks": [], "logic": "第一句。第二句。", "risks": "风险。",
         "source_count": 1, "disclaimer": "不构成投资建议。",
     }
@@ -83,25 +106,22 @@ def config_name():
     return "新能源"
 
 
-def test_digest_boundary_items_belong_to_exactly_one_edition(config):
-    boundary = datetime(2027, 1, 1, 9, 0, tzinfo=BEIJING_TZ)
-    before = datetime(2027, 1, 1, 8, 59, tzinfo=BEIJING_TZ)
+def test_digest_boundary_items_belong_to_exactly_one_slot(config):
+    boundary = datetime(2027, 1, 1, 8, 0, tzinfo=BEIJING_TZ)
+    before = datetime(2027, 1, 1, 7, 59, tzinfo=BEIJING_TZ)
     start = datetime(2026, 12, 31, 21, 0, tzinfo=BEIJING_TZ)
     analyses = [
         make_analysis("窗口起点资讯", start, "evt-start"),
-        make_analysis("早报窗口内资讯", before, "evt-before"),
-        make_analysis("恰好九点的资讯", boundary, "evt-boundary"),
+        make_analysis("时段窗口内资讯", before, "evt-before"),
+        make_analysis("恰好八点的资讯", boundary, "evt-boundary"),
     ]
-    morning = build_digest(analyses, "morning", boundary, config)
-    evening = build_digest(analyses, "evening", boundary, config)
-    morning_ids = {item["id"] for item in morning["items"]}
-    evening_ids = {item["id"] for item in evening["items"]}
-    assert morning_ids == {"evt-start", "evt-before"}
-    assert evening_ids == set()  # exactly at 09:00 is excluded from evening [start, end)
-    assert morning["window_count"] == 2
+    slot = build_digest(analyses, "slot", boundary, config)
+    slot_ids = {item["id"] for item in slot["items"]}
+    assert slot_ids == {"evt-start", "evt-before"}
+    assert slot["window_count"] == 2
     at_noon = boundary.replace(hour=12, minute=0)
-    evening_noon = build_digest(analyses, "evening", at_noon, config)
-    assert "evt-boundary" in {item["id"] for item in evening_noon["items"]}
+    noon = build_digest(analyses, "slot", at_noon, config)
+    assert "evt-boundary" in {item["id"] for item in noon["items"]}
 
 
 def test_policy_and_official_sources_rank_first(config):
@@ -114,3 +134,28 @@ def test_policy_and_official_sources_rank_first(config):
     ranked = rank_analyses([media, official], config)
     assert ranked[0]["id"] == "evt-official"
     assert ranked[0]["score"] > ranked[1]["score"]
+
+
+def test_daily_summary_uses_prev_21_to_today_21_and_is_the_auto_push_digest(config):
+    start = datetime(2026, 12, 31, 21, 0, tzinfo=BEIJING_TZ)
+    before_boundary = datetime(2027, 1, 1, 20, 59, tzinfo=BEIJING_TZ)
+    at_boundary = datetime(2027, 1, 1, 21, 0, tzinfo=BEIJING_TZ)
+    analyses = [
+        make_analysis("窗口起点资讯", start, "evt-start"),
+        make_analysis("窗口内资讯", before_boundary, "evt-inside"),
+        make_analysis("下一窗口资讯", at_boundary, "evt-next"),
+    ]
+    now = datetime(2027, 1, 1, 21, 5, tzinfo=BEIJING_TZ)
+    daily = build_digest(analyses, "daily", now, config)
+    assert daily["type"] == "daily" and daily["label"] == "每日总结"
+    assert daily["window_start"] == "2026-12-31T21:00:00+08:00"
+    assert daily["window_end"] == "2027-01-01T21:00:00+08:00"
+    assert {item["id"] for item in daily["items"]} == {"evt-start", "evt-inside"}
+    digests = build_digests(analyses, now, config)
+    assert select_push_digest(digests, now, "schedule")["label"] == "每日总结"
+    assert select_push_digest(digests, now, "manual")["label"] == "最新摘要"
+    assert auto_push_due(now, config) is True
+    assert auto_push_due(now.replace(hour=18, minute=5), config) is False
+    assert auto_push_due(now.replace(hour=8, minute=5), config) is False
+    # Catching up the 21:00 summary next morning before the 08:00 slot.
+    assert auto_push_due(datetime(2027, 1, 2, 7, 30, tzinfo=BEIJING_TZ), config) is True

@@ -8,6 +8,18 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .config import now_beijing, to_iso
+from .fallback import (
+    ANALYSIS_VERSION,
+    IMPACT_LEVELS,
+    IMPORTANCE_LEVELS,
+    STRENGTHS,
+    derive_impact_level,
+    derive_importance_level,
+    derive_relevance,
+    derive_sector_impact,
+    derive_stock_impact,
+    importance_number,
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS articles (
@@ -55,17 +67,24 @@ CREATE TABLE IF NOT EXISTS analyses (
     published_at TEXT NOT NULL,
     core_fact TEXT NOT NULL,
     importance INTEGER NOT NULL DEFAULT 3,
+    importance_level TEXT NOT NULL DEFAULT 'P2',
+    impact_level TEXT NOT NULL DEFAULT 'P4',
     direction TEXT NOT NULL DEFAULT '中性',
     industries_json TEXT NOT NULL DEFAULT '[]',
     sectors_json TEXT NOT NULL DEFAULT '[]',
     stocks_json TEXT NOT NULL DEFAULT '[]',
     logic TEXT NOT NULL DEFAULT '',
     strength TEXT NOT NULL DEFAULT '中',
+    sector_impact TEXT NOT NULL DEFAULT '中',
+    stock_impact TEXT NOT NULL DEFAULT '弱',
+    relevance TEXT NOT NULL DEFAULT '低',
+    driver_event TEXT NOT NULL DEFAULT '',
     confidence TEXT NOT NULL DEFAULT '低',
     risks TEXT NOT NULL DEFAULT '',
     disclaimer TEXT NOT NULL,
     analysis_mode TEXT NOT NULL DEFAULT 'rule',
     is_degraded INTEGER NOT NULL DEFAULT 1,
+    analysis_version INTEGER NOT NULL DEFAULT 2,
     analyzed_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_analyses_published_at ON analyses(published_at);
@@ -112,6 +131,25 @@ class Database:
     def init_schema(self) -> None:
         with self.connect() as conn:
             conn.executescript(SCHEMA)
+            # Phase-2 columns are added in place so existing 30-day SQLite data
+            # and AI caches survive an upgrade without a manual migration.
+            existing = {
+                row["name"] for row in conn.execute("PRAGMA table_info(analyses)").fetchall()
+            }
+            additions = {
+                "importance_level": "TEXT NOT NULL DEFAULT 'P2'",
+                "impact_level": "TEXT NOT NULL DEFAULT 'P4'",
+                "sector_impact": "TEXT NOT NULL DEFAULT '中'",
+                "stock_impact": "TEXT NOT NULL DEFAULT '弱'",
+                "relevance": "TEXT NOT NULL DEFAULT '低'",
+                "driver_event": "TEXT NOT NULL DEFAULT ''",
+                # Existing rows are legacy (v1); fresh rows inserted by
+                # save_analysis explicitly write v2.
+                "analysis_version": "INTEGER NOT NULL DEFAULT 1",
+            }
+            for name, definition in additions.items():
+                if name not in existing:
+                    conn.execute(f"ALTER TABLE analyses ADD COLUMN {name} {definition}")
 
     def set_meta(self, values: dict[str, Any]) -> None:
         if not values:
@@ -246,9 +284,9 @@ class Database:
             )
         return len(clusters)
 
-    def remove_stale_events(self, valid_ids: list[str]) -> dict[str, int]:
+    def remove_stale_events(self, valid_ids: list[str], allow_empty: bool = False) -> dict[str, int]:
         """Drop events/analyses no longer present in the current 30-day clustering."""
-        if not valid_ids:
+        if not valid_ids and not allow_empty:
             return {"events": 0, "analyses": 0}
         with self.connect() as conn:
             conn.execute("CREATE TEMP TABLE keep_events(id TEXT PRIMARY KEY)")
@@ -294,6 +332,36 @@ class Database:
             stocks = json.loads(row["stocks_json"] or "[]")
         except json.JSONDecodeError:
             stocks = []
+        keys = set(row.keys())
+        importance = int(row["importance"])
+        stocks = stocks if isinstance(stocks, list) else []
+        version = int(row["analysis_version"] or 1) if "analysis_version" in keys else 1
+        if version < 2:
+            # Derive the new gradient fields deterministically from legacy
+            # values. Legacy AI/rule rows are re-generated on next pipeline run.
+            importance_level = derive_importance_level(importance)
+            sector_impact = derive_sector_impact(importance_level, row["strength"])
+            stock_impact = derive_stock_impact(bool(stocks), sector_impact, row["confidence"])
+            relevance = derive_relevance(importance_level, sector_impact, bool(stocks))
+            impact_level = derive_impact_level(importance_level, sector_impact)
+            driver_event = row["title"]
+        else:
+            importance_level = str(row["importance_level"] or "").upper()
+            if importance_level not in IMPORTANCE_LEVELS:
+                importance_level = derive_importance_level(importance)
+            sector_impact = str(row["sector_impact"] or "")
+            if sector_impact not in STRENGTHS:
+                sector_impact = derive_sector_impact(importance_level, row["strength"])
+            stock_impact = str(row["stock_impact"] or "")
+            if stock_impact not in STRENGTHS:
+                stock_impact = derive_stock_impact(bool(stocks), sector_impact, row["confidence"])
+            relevance = str(row["relevance"] or "")
+            if relevance not in ("极高", "高", "中", "低"):
+                relevance = derive_relevance(importance_level, sector_impact, bool(stocks))
+            impact_level = str(row["impact_level"] or "").upper()
+            if impact_level not in IMPACT_LEVELS:
+                impact_level = derive_impact_level(importance_level, sector_impact)
+            driver_event = str(row["driver_event"] or row["title"])
         return {
             "id": row["event_id"],
             "event_cluster_id": row["event_id"],
@@ -302,18 +370,25 @@ class Database:
             "url": row["url"],
             "published_at": row["published_at"],
             "core_fact": row["core_fact"],
-            "importance": int(row["importance"]),
+            "importance": importance,
+            "importance_level": importance_level,
+            "impact_level": impact_level,
             "direction": row["direction"],
             "industries": _loads_list(row["industries_json"]),
             "sectors": _loads_list(row["sectors_json"]),
-            "stocks": stocks if isinstance(stocks, list) else [],
+            "stocks": stocks,
             "logic": row["logic"],
             "strength": row["strength"],
+            "sector_impact": sector_impact,
+            "stock_impact": stock_impact,
+            "relevance": relevance,
+            "driver_event": driver_event,
             "confidence": row["confidence"],
             "risks": row["risks"],
             "disclaimer": row["disclaimer"],
             "analysis_mode": row["analysis_mode"],
             "is_degraded": bool(row["is_degraded"]),
+            "analysis_version": version,
             "analyzed_at": row["analyzed_at"],
             "event_latest_ts": int(row["event_latest_ts"]) if "event_latest_ts" in row.keys() and row["event_latest_ts"] is not None else None,
             "authority": int(row["event_authority"]) if "event_authority" in row.keys() and row["event_authority"] is not None else 3,
@@ -322,14 +397,43 @@ class Database:
 
     def save_analysis(self, event_id: str, analysis: dict[str, Any], analyzed_at: str | None = None) -> None:
         analyzed_at = analyzed_at or to_iso(now_beijing())
+        raw_importance = analysis.get("importance")
+        try:
+            importance = int(raw_importance)
+        except (TypeError, ValueError):
+            importance = importance_number(analysis.get("importance_level"))
+        importance_level = str(analysis.get("importance_level") or "").upper()
+        if importance_level not in IMPORTANCE_LEVELS:
+            importance_level = derive_importance_level(importance)
+        strength = str(analysis.get("strength") or analysis.get("sector_impact") or "中")
+        sector_impact = str(analysis.get("sector_impact") or "")
+        if sector_impact not in STRENGTHS:
+            sector_impact = derive_sector_impact(importance_level, strength)
+        stock_impact = str(analysis.get("stock_impact") or "")
+        if stock_impact not in STRENGTHS:
+            stock_impact = derive_stock_impact(
+                bool(analysis.get("stocks")), sector_impact, str(analysis.get("confidence") or "低"),
+            )
+        relevance = str(analysis.get("relevance") or "")
+        if relevance not in ("极高", "高", "中", "低"):
+            relevance = derive_relevance(
+                importance_level, sector_impact, bool(analysis.get("stocks")),
+            )
+        impact_level = str(analysis.get("impact_level") or "").upper()
+        if impact_level not in IMPACT_LEVELS:
+            impact_level = derive_impact_level(importance_level, sector_impact)
+        analysis_version = int(analysis.get("analysis_version") or ANALYSIS_VERSION)
         with self.connect() as conn:
             conn.execute(
                 """
                 INSERT INTO analyses(
-                    event_id, title, source, url, published_at, core_fact, importance, direction,
-                    industries_json, sectors_json, stocks_json, logic, strength, confidence, risks,
-                    disclaimer, analysis_mode, is_degraded, analyzed_at
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    event_id, title, source, url, published_at, core_fact, importance,
+                    importance_level, impact_level, direction,
+                    industries_json, sectors_json, stocks_json, logic, strength,
+                    sector_impact, stock_impact, relevance, driver_event,
+                    confidence, risks, disclaimer, analysis_mode, is_degraded,
+                    analysis_version, analyzed_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(event_id) DO UPDATE SET
                     title = excluded.title,
                     source = excluded.source,
@@ -337,32 +441,43 @@ class Database:
                     published_at = excluded.published_at,
                     core_fact = excluded.core_fact,
                     importance = excluded.importance,
+                    importance_level = excluded.importance_level,
+                    impact_level = excluded.impact_level,
                     direction = excluded.direction,
                     industries_json = excluded.industries_json,
                     sectors_json = excluded.sectors_json,
                     stocks_json = excluded.stocks_json,
                     logic = excluded.logic,
                     strength = excluded.strength,
+                    sector_impact = excluded.sector_impact,
+                    stock_impact = excluded.stock_impact,
+                    relevance = excluded.relevance,
+                    driver_event = excluded.driver_event,
                     confidence = excluded.confidence,
                     risks = excluded.risks,
                     disclaimer = excluded.disclaimer,
                     analysis_mode = excluded.analysis_mode,
                     is_degraded = excluded.is_degraded,
+                    analysis_version = excluded.analysis_version,
                     analyzed_at = excluded.analyzed_at
                 """,
                 (
                     event_id, analysis.get("title", ""), analysis.get("source", ""),
                     analysis.get("url", ""), analysis.get("published_at", ""),
-                    analysis.get("core_fact", ""), int(analysis.get("importance", 3)),
+                    analysis.get("core_fact", ""), importance,
+                    importance_level, impact_level,
                     analysis.get("direction", "中性"),
                     json.dumps(analysis.get("industries", []), ensure_ascii=False),
                     json.dumps(analysis.get("sectors", []), ensure_ascii=False),
                     json.dumps(analysis.get("stocks", []), ensure_ascii=False),
-                    analysis.get("logic", ""), analysis.get("strength", "中"),
+                    analysis.get("logic", ""), strength,
+                    sector_impact, stock_impact, relevance,
+                    analysis.get("driver_event") or analysis.get("title", ""),
                     analysis.get("confidence", "低"), analysis.get("risks", ""),
                     analysis.get("disclaimer", ""),
                     analysis.get("analysis_mode", "rule"),
                     1 if analysis.get("is_degraded") else 0,
+                    analysis_version,
                     analyzed_at,
                 ),
             )
@@ -386,9 +501,11 @@ class Database:
             rows = conn.execute(
                 """
                 SELECT a.event_id, a.title, a.source, a.url, a.published_at, a.core_fact,
-                       a.importance, a.direction, a.industries_json, a.sectors_json,
-                       a.stocks_json, a.logic, a.strength, a.confidence, a.risks,
-                       a.disclaimer, a.analysis_mode, a.is_degraded, a.analyzed_at,
+                       a.importance, a.importance_level, a.impact_level, a.direction,
+                       a.industries_json, a.sectors_json, a.stocks_json, a.logic,
+                       a.strength, a.sector_impact, a.stock_impact, a.relevance,
+                       a.driver_event, a.confidence, a.risks, a.disclaimer,
+                       a.analysis_mode, a.is_degraded, a.analysis_version, a.analyzed_at,
                        e.latest_ts AS event_latest_ts, e.source_names_json, e.sources_json,
                        e.article_ids_json, e.first_seen_at, e.last_seen_at,
                        e.authority AS event_authority, e.source_category AS event_category,

@@ -260,3 +260,39 @@ def test_stale_events_are_removed_after_reclustering(config):
     assert removed == {"events": 1, "analyses": 1}
     assert db.count_events() == 1
     assert [item["id"] for item in db.get_public_analyses(limit=10)] == ["evt-keep"]
+
+
+def test_scheduled_runs_auto_push_daily_summary_only_at_21(config, monkeypatch):
+    now = fixed_now().replace(hour=18, minute=5)
+    item = make_fetched_item(now)
+    monkeypatch.setattr(pipeline_module, "fetch_all", lambda cfg, at, log: ([item], [make_fetch_result(item)]))
+    fake_client, state = make_fake_client(lambda clusters: BatchOutcome())
+    state["available"] = False
+    monkeypatch.setattr(pipeline_module, "DeepSeekClient", fake_client)
+    pushed = []
+
+    def fake_push(digest, cfg, logger=None):
+        pushed.append((digest["label"], digest["type"]))
+        return {"status": "sent", "pages": 1, "sent": 1, "errors": []}
+
+    monkeypatch.setattr(pipeline_module, "push_digest", fake_push)
+
+    off_slot = run_pipeline(
+        config=config, mode="auto", trigger="schedule", push_policy="auto", now=now,
+    )
+    assert off_slot["stats"]["push"]["status"] == "skipped"
+    assert pushed == []
+
+    summary = run_pipeline(
+        config=config, mode="auto", trigger="schedule", push_policy="auto",
+        now=now.replace(hour=21, minute=5),
+    )
+    assert summary["stats"]["push"]["status"] == "sent"
+    assert pushed[-1] == ("每日总结", "daily")
+
+    manual = run_pipeline(
+        config=config, mode="auto", trigger="manual", push_policy="always",
+        now=(now + timedelta(days=1)).replace(hour=10, minute=5),
+    )
+    assert manual["stats"]["push"]["status"] == "sent"
+    assert pushed[-1] == ("最新摘要", "latest")

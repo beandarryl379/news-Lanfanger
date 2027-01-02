@@ -7,9 +7,12 @@ from app.wecom import build_push_messages, push_digest, send_markdown
 
 
 def make_digest(count=15):
-    long_fact = "多部门联合发布支持产业高质量发展的政策措施并明确后续落实安排"
+    long_fact = (
+        "多部门联合发布支持产业高质量发展的政策措施并明确后续落实安排，"
+        "重点覆盖技术攻关与场景应用，对相关产业链形成中期利好预期。"
+    )
     return {
-        "label": "早报",
+        "label": "12:00 时段摘要",
         "window_start": "2026-12-31T21:00:00+08:00",
         "window_end": "2027-01-01T09:00:00+08:00",
         "items": [
@@ -19,7 +22,11 @@ def make_digest(count=15):
                 "core_fact": long_fact,
                 "direction": "利好" if i % 2 else "混合",
                 "industries": ["半导体", "新能源"],
-                "strength": "强",
+                "sectors": ["CPO", "AI算力"],
+                "importance_level": "P0" if i == 1 else "P2",
+                "impact_level": "P0" if i == 1 else "P3",
+                "sector_impact": "极强" if i == 1 else "中",
+                "relevance": "极高" if i == 1 else "中",
                 "importance": 5 if i == 1 else 3,
             }
             for i in range(1, count + 1)
@@ -33,14 +40,18 @@ def test_markdown_messages_include_required_sections_and_fit_wecom_limit(config)
     for message in messages:
         assert len(message.encode("utf-8")) <= 3800
         assert "A股财经情报看板" in message or config.app_name() in message
-        assert "早报" in message
+        assert "12:00 时段摘要" in message
         assert "方向：" in message and "**利好**" in message
+        assert "资讯标题" in message
+        assert "板块影响" in message and "相关性" in message
         assert "https://example.github.io/briefing/" in message
         assert "不构成投资建议" in message
         assert "第 " in message and " 页" in message
     combined = "\n".join(messages)
     assert "多部门联合发布支持产业高质量发展的政策措施" in combined
-    assert "半导体" in combined
+    assert "CPO" in combined and "AI算力" in combined
+    assert "P0" in combined and "P2" in combined
+    assert "极其重要" in combined and "重要" in combined
 
 
 def test_truncation_never_splits_utf8_or_exceeds_limit(config):

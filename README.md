@@ -1,344 +1,278 @@
-# A股财经情报看板
+# 每日全球财经情报（项目：A股财经情报看板）
 
-一个公开只读、电脑/手机自适应的财经资讯看板：每天北京时间 **09:00 / 21:00** 自动采集国内重大财经新闻、行业进展及可能影响 A 股的全球事件，去重聚类后生成「核心事实 + 方向 + 有利行业/板块 + 关联个股 + 传导逻辑 + 强度 + 置信度 + 风险」的结构化解读，并把早晚报摘要推送到企业微信群机器人。
+一个公开只读、移动端优先的财经行业情报看板：每天北京时间 **08:00 / 12:00 / 18:00 / 21:00** 自动采集、去重、过滤个股琐事、结构化解读并生成静态看板；**每天 21:00** 可把“每日总结”推送到企业微信群机器人。电脑和手机用同一个链接浏览，可直接分享。
 
-> 本项目只做公开资讯聚合与解读，不提供买卖点、目标价或收益承诺，**不构成投资建议**。没有明确对应个股时显示“未明确对应个股”，不编造股票代码。
+> 本项目只做公开资讯聚合与辅助解读，不提供买卖点、目标价或收益承诺，**不构成投资建议**。没有明确对应个股时显示“未明确对应个股”，不编造股票代码，不强行荐股。
 
 ![桌面端预览](docs/preview-desktop.png)
 ![移动端预览](docs/preview-mobile.png)
 
-## 当前上线状态（2027-01-02 18:55 北京时间）
+## 当前上线状态（如实说明）
 
 - **公开看板（可直接分享给电脑/手机）**：https://beandarryl379.github.io/news-Lanfanger/
 - **GitHub 仓库**：https://github.com/beandarryl379/news-Lanfanger
-- **定时与部署**：GitHub Actions 工作流 `Update finance dashboard` 最新成功 run #4 id `53267342387`：原定 2027-01-02 09:00 的定时任务被 GitHub 队列延迟到 15:39 才实际启动，15:40 生成数据、15:41 完成 GitHub Pages 部署；这是 GitHub `schedule` 平台延迟，不是代码或密钥故障。看板随后已自动更新到 **2027-01-02 15:40**。GitHub Pages 已开启，Source 为 GitHub Actions；仓库已改名为 `news-Lanfanger`，新公网链接已实测 HTTP 200，原 `a-share-briefing` 链接已返回 404。
-- **防漏更保障**：工作流在每天 09:00 / 21:00（北京时间）主定时之外，增加了每小时第 25 分的补偿检查；若最新应出早晚报已生成则跳过，只有确实漏更时才补跑，因此不会重复扣 AI 费用、重复推送或重复提交。手动触发始终执行。
-- **AI 状态**：`DEEPSEEK_API_KEY` 已配置并接通真实 DeepSeek；最新 run #4 成功生成 **116 条 AI 深度解读**（共 217 条分析，其余 101 条暂为规则摘要），数据时间 2027-01-02T15:40:55+08:00。部分信源因 robots 协议或临时不可用失败，运行状态为 `partial`，但已保留成功数据并正常发布，没有编造个股。
-- **微信推送状态**：WeCom 推送代码、Markdown 分页与失败日志均已实现并通过单测；用户当前采用手动打开公开链接查看，`WECOM_WEBHOOK_URL` 不是必填项，真实微信推送尚未配置与验收。未配置时看板照常更新，只跳过推送。
+- **当前公网数据**：2027-01-02 15:40（北京时间）；真实 DeepSeek 已接通，最近一次已部署数据含 90 条 AI 解读与 67 条规则摘要（共 157 条）。
+- **AI 状态**：DeepSeek Key 已配置在 GitHub Secrets；批处理、严格 JSON 校验、缓存、额度优先给高重要度条目、校验失败自动降级规则摘要。当前默认模型为 `deepseek-flash`，可用 Variable `DEEPSEEK_MODEL` 覆盖。
+- **企业微信状态**：`WECOM_WEBHOOK_URL` 尚未配置，因此真实微信推送尚未验收。看板更新不受影响；页面页脚的“推送预览”无需 Webhook 即可查看每日总结 Markdown。
+- **定时状态**：GitHub Actions 主 cron 已改为每天 4 个时段；GitHub 的 `schedule` 平台可能延迟数分钟到数小时，工作流另有每小时 `:25` 的漏更补偿检查（已是最新则跳过，只有确实漏更才补跑，避免重复 AI 费用与重复推送）。
+- **第二阶段（移动端 App 风格改造）**：截至本文件最后更新，代码和本地验证已完成（`pytest -q` 50 项通过，本地浏览器 48 项界面检查 + 29 项导出/预览检查通过），正在提交/等待 Actions 部署；**公网是否已切到新版，以 Actions 最近一次成功运行和页面实际样式为准**。旧版页面只有“今日重要/早报/晚报/全部资讯”和信息流卡片；新版页面有“今日重要/国内新闻/国际新闻/利好表格”、近 15 日日历和导出按钮。
 
-## 阶段交付状态（如实说明）
+**已知边界**：
+- GitHub Actions 的定时触发不保证整点，重要时刻可手动触发；严格整点需要外部定时器，不在本免费方案内。
+- 企业微信群机器人只能发到企业微信**内部群**。外部群（有个人微信成员）不能添加群机器人；推送到个人微信没有稳定官方方案，限制与替代方案见下文。
+- `config/events.yaml` 初始为空，只登记经核实的“极其重要”事件；没有事件时不显示圆点，不编造事件日期。
+- 个股琐事过滤和 P0–P3/P0–P5 判断由规则 + AI 完成，边界案例可能误判；可在配置中调整或暂时停用过滤。
 
-| 项目 | 状态 |
+## 第二阶段改了什么
+
+| 需求 | 已实现 |
 |---|---|
-| 阶段 1 数据采集、去重、规则解读、静态看板 | ✅ 本地与公网均真实抓取并跑通：本次线上全量运行生成 179 条事件/分析（189 篇窗口内资讯）；22 个配置信源中 17 个启用（14 个成功、1 个暂无新内容、2 个因 robots.txt 限制失败），另 5 个因合规或稳定性原因已停用 |
-| 阶段 2 DeepSeek 接入 | ✅ 真实 DeepSeek 已接通：run #3 生成 76 条结构化 AI 解读、4 条校验失败降级；批处理、严格 JSON 校验、缓存与限额均按设计运行 |
-| 阶段 3 定时任务 + 推送 + 公网部署 | ✅ 仓库、Actions 定时工作流、GitHub Pages 公网部署均已完成并成功运行（含一次真实 schedule 触发，但被平台延迟约 6 小时 39 分，已加补偿检查）；WeCom 推送代码与测试完成；⚠️ `WECOM_WEBHOOK_URL` 尚待确认，真实微信推送待验收 |
-| 阶段 4 优化 | ✅ 45 项单元测试、31 项本地浏览器自动检查与公网桌面/手机渲染验证通过；真实 AI 输出已复核；已上线 AI 额度优先保障今日重点、漏更补偿检查等优化 |
+| 紧凑头部，移动端首屏更像新闻 App | 深色紧凑头部，只保留标题与“更新时间：YYYY-MM-DD HH:mm（北京时间）”和分享按钮；无大图 banner |
+| 近 15 日日历回看 + 重大事件提醒 | 桌面/手机横向日期条，可点任意一天；只给 `events.yaml` 中 `importance: extreme` 的事件加金色圆点，点击后显示名称、时间、影响说明；无数据日期显示“当日暂无汇总” |
+| 取消早晚报，重做频道 | 今日重要 / 国内新闻 / 国际新闻 / 利好表格 + 板块多选、方向/行业/个股/重要度筛选、搜索；早晚报窗口和推送已从产品与界面移除 |
+| 四个时段更新 | cron `0 0,4,10,13 * * *`（UTC）= 北京时间 08:00 / 12:00 / 18:00 / 21:00；每小时 `:25` 补偿检查 |
+| 每日总结推送与预览 | 自动任务仅在 21:00 档发送一次“每日总结”；08:00/12:00/18:00 只更新看板不推送；手动可用 `push=true` 补发；页面 footer“推送预览”和 workflow `preview=true` 可无副作用预览 |
+| 当日利好可视化表格 | 字段：事件/驱动、核心事实、利好板块、影响等级（P0–P5）、影响强度、关联度、相关个股、方向、来源、发布时间；按板块/影响等级/相关性/重要程度筛选并排序；移动端内部横向滚动 |
+| 优先级与影响梯度 | 重要度 P0 极其重要 / P1 很重要 / P2 重要 / P3 一般；板块影响与个股影响分别用 极强/强/中/弱；关联度 极高/高/中/低；颜色和标签区分 |
+| 过滤纯个股琐事 | `config/filter_rules.json`：先匹配 `trivial_patterns`，再匹配行业级 `keep_patterns` 保留；减持、增持、质押、回购、定增、重组、问询、诉讼、人事变动等不进入信息流，行业级重大例外保留；日志记录被过滤原因 |
+| 核心事实有信息增量 | 提示词要求 50–80 字（硬性校验 40–140 字），禁止复述标题；必须写清发生了什么、关键结论/动作、为什么重要或影响谁；信息不足须写“原文未披露具体措施/影响待确认”；AI 解读放在展开详情里 |
+| 结构化解读字段 | `core_fact`、`importance_level`(P0–P3)、`impact_level`(P0–P5)、`direction`、`industries`、`sectors`、`stocks`（名称/代码/理由/置信度，可为空）、`logic`、`sector_impact`、`stock_impact`、`relevance`、`driver_event`、`confidence`、`risks`、`disclaimer`；股票代码必须经本地 5586 只 A 股表 + 名称消歧双重校验 |
+| 筛选结果导出 | 表格可按当前筛选结果导出 Excel 可打开的 CSV（UTF-8 BOM）或 JSON；移动端可用；导出包含来源链接、个股理由与免责声明 |
+| 容错 | 抓取失败保留已有数据并显示来源状态；AI 失败/校验失败降级规则摘要并标记，不反复计费；公开站点错误信息脱敏；日志不包含密钥 |
 
-**当前已验证结果**：`pytest -q` 45 项全部通过；无头 Chrome 桌面与移动端检查 31 项全部通过；本地与公网站点控制台均无报错；真实 DeepSeek 已在 GitHub Actions 中成功调用并生成结构化解读。真实企业微信推送仍待配置 Webhook 后验收。
+## 改了哪些文件（第二阶段）
 
-**可选未完成项**：自动微信推送尚未配置，不影响看板使用；如以后需要，在 GitHub 仓库填入 `WECOM_WEBHOOK_URL`，然后触发工作流并把 `push` 选为 `true` 验收即可。仓库改名后，若曾在 Variables 里手动设置过 `DASHBOARD_URL`，需同步改为 `https://beandarryl379.github.io/news-Lanfanger/`；未设置过则无需处理，工作流会自动取新仓库名。
+| 范围 | 文件 | 说明 |
+|---|---|---|
+| 配置 | `config/events.yaml`（新）、`config/filter_rules.json`（新）、`config/sectors.json`（新） | 事件日历、过滤规则、细颗粒度板块字典 |
+| 配置 | `config/settings.json`、`config/prompt.txt`、`config/keywords.json` | 新显示/排序/AI/推送参数；50–80 字核心事实与 P0–P5 提示词；过滤与事件关键词 |
+| 后端 | `app/filters.py`（新）、`app/config.py`、`app/fallback.py`、`app/ai.py` | 个股琐事过滤、配置加载、新字段规则降级、AI 严格校验 |
+| 后端 | `app/storage.py`、`app/pipeline.py`、`app/digest.py` | 新字段迁移与保存；流水线接入过滤与新分析；按四时段生成 `slot`/`daily`/`latest` 摘要，21:00 自动总结 |
+| 后端 | `app/generator.py`、`app/schedule.py`、`app/wecom.py`、`app/cli.py` | 新公开 JSON、四时段补偿、每日总结 Markdown、`preview-push` 预览命令 |
+| 前端 | `web/index.html`、`web/styles.css`、`web/app.js`（构建同步到 `site/`） | 移动端优先整体重构；日历/事件、频道、筛选、卡片、详情抽屉、可视化表格、导出、推送预览 |
+| 自动化 | `.github/workflows/update-dashboard.yml` | 四时段 cron、小时补偿、`preview` 输入、21:00 每日总结推送逻辑 |
+| 测试 | `tests/test_*.py` | 50 项测试覆盖新字段、过滤、四时段、每日总结、预览、导出数据、防编造与降级 |
+| 数据/文档 | `data/news.db`、`site/`、`docs/preview-*.png`、`README.md`、`release/` | 本地重建后的数据库和静态站点；预览图与说明更新 |
 
-## 功能一览
+旧版数据库升级时 `storage.py` 会自动补齐新增列（迁移不删旧数据）；AI 已缓存条目继续复用，未处理条目按新的重要度优先顺序继续处理，不需要删除数据库。
 
-- **资讯采集**：财联社重点电报/公告/电报、第一财经、证券时报、上海证券报、中国证监会（公开 JSON 接口）、财政部、国家外汇管理局、国家统计局、美联储、SEC、CNBC、MarketWatch、WSJ 等。每个信源独立超时与异常隔离；RSS 优先，HTML 补充；遵守 robots.txt，不抓登录/付费墙内容。央行、发改委当前被站点 robots.txt 禁止抓取，已按合规要求跳过并保留失败状态。
-- **去重聚类**：URL 归一化去重 + 标题相似度（默认 0.62）+ 72 小时时间窗；同一事件合并来源列表，保留主链接。
-- **专家视角解读**：核心事实（≤40 字）、方向（利好/利空/中性/混合）、行业、板块、个股及理由/置信度、2–3 句传导逻辑、强度、置信度、风险/利空方向、免责声明。
-- **个股防编造**：AI 返回的股票代码不直接采用，必须能在本地 5586 只 A 股代码表中校验，并同时通过名称消歧校验；“中国银行业”“中国电影市场”等普通词组、其他公司全称中的子串（如“杭州晶华微电子”中的“华微电子”）、正文中仅作为数据来源出现的机构名都不会被当成关联个股。规则摘要只关联标题中明确出现的公司名或正文中明确标注的股票代码；AI 与规则路径共用同一套检测器，宁可少关联也不错误荐股。
-- **排序**：政策/监管/央行/交易所公告优先，其次行业数据/公司公告/媒体评论，突发关键词加权；早晚报按重要度取 Top 15 并按行业分组。
-- **看板**：今日重要、早报、晚报、全部资讯、搜索、方向/行业/板块/个股筛选、详情展开、来源状态与更新时间、免责声明；状态写入 URL 便于分享。
-- **推送**：企业微信群机器人 Markdown；定时任务自动推送，手动触发默认不推送；超长按 UTF-8 字节分页/截断；失败写日志且不阻塞看板更新。
-- **容错**：抓取失败保留历史数据并显示上次成功更新时间；AI 批次失败降级为规则摘要；校验失败条目记为 `rule_failed`，后续不重复计费；公开站点错误信息脱敏。
-
-## 一页实施计划与目录
-
-完整版见 [docs/plan.md](docs/plan.md)。核心目录：
+## 目录结构
 
 ```text
-app/                  Python 后端：采集、去重、AI、规则摘要、SQLite、静态生成、本地 API、企业微信
-config/               信源、关键词、行业板块、提示词、运行参数、A股代码表
+app/                  Python 后端：采集、去重、过滤、规则/AI 解读、SQLite、静态生成、本地 API、企业微信
+config/               信源、关键词、行业/板块、事件、过滤规则、提示词、运行参数、A 股代码表
 web/                  看板源码：index.html / styles.css / app.js / favicon.svg
-site/                 构建产物（可直接部署的静态站点）
-data/news.db          SQLite 数据库（保留最近 30 天；不包含日志文件）
+site/                 构建产物（GitHub Pages 实际部署目录）
+data/news.db          SQLite（保留最近 30 天；日志不入库）
 tests/                pytest 测试
-scripts/              更新股票代码表的脚本
-.github/workflows/    GitHub Actions 定时与手动触发、Pages 部署、可选 Cloudflare 镜像
+scripts/              更新股票代码表等辅助脚本
+.github/workflows/    GitHub Actions 定时/手动触发、Pages 部署、可选 Cloudflare 镜像
 docs/                 实施计划与预览截图
 ```
 
-## 本地运行（不想装环境可跳过，直接看下方 GitHub 部署）
+## 本地验证（可选；不想装环境可直接看公网链接）
 
-需要 Python 3.11+（推荐 3.12）。在项目根目录打开 PowerShell：
+需要 Python 3.11+（推荐 3.12）。在项目根目录 PowerShell：
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:PYTHONIOENCODING='utf-8'
 
-# 1) 不需要 AI Key 也能跑通：真实采集 + 规则摘要 + 生成静态看板
-.\.venv\Scripts\python.exe -m app.cli run --mode full --no-ai
-
-# 2) 只生成看板，最快
-.\.venv\Scripts\python.exe -m app.cli generate --mode full
-
-# 3) 启动本地预览（含只读 API）
-.\.venv\Scripts\python.exe -m app.cli serve --host 127.0.0.1 --port 8000
-```
-
-浏览器打开 `http://127.0.0.1:8000/`，API 文档在 `http://127.0.0.1:8000/api/docs`。按 `Ctrl+C` 停止。
-
-纯静态预览也可以直接双击 `site/index.html` 不一定能加载 `data.json`（浏览器本地文件限制），推荐始终用 `serve` 或任意静态服务器。
-
-运行测试：
-
-```powershell
+# 跑自动化测试（当前应为 50 passed）
 .\.venv\Scripts\python.exe -m pytest -q
+
+# 不抓取、不调 AI，用现有数据库重新生成看板和摘要（最快）
+.\.venv\Scripts\python.exe -m app.cli generate --mode auto
+
+# 启动本地预览
+.\.venv\Scripts\python.exe -m app.cli serve --host 127.0.0.1 --port 8765
 ```
 
-### 没有 DeepSeek API Key 怎么办
+打开 `http://127.0.0.1:8765/`。手动逐项检查：
 
-**没有 Key 也可以正常使用。** 看板已上线并按北京时间 09:00 / 21:00 自动更新，未配置 `DEEPSEEK_API_KEY` 时会自动使用规则摘要：每条资讯仍有核心事实、方向、行业/板块、个股关联、逻辑、强度、置信度与风险，只是不调用大模型，页面会明确标注“规则摘要模式”。
+1. 头部只有标题与更新时间；手机 390px 宽无横向页面溢出。
+2. 点“近 15 日”任意一天：有数据换当天汇总，无数据显示“当日暂无汇总”；若 `events.yaml` 有事件，日期上有金点，点击后出现事件说明。
+3. 频道含“今日重要 / 国内新闻 / 国际新闻 / 利好表格”；筛选“半导体”“深科达”等应即时生效。
+4. “利好表格”可切重要程度到“全部级别”，可按板块/影响等级/相关性/排序筛选，并能导出 CSV/JSON。
+5. 点任一卡片打开详情，展开后有核心事实、方向、利好行业/板块、相关个股（或“未明确对应个股”）、传导逻辑、风险、来源与免责声明。
+6. 页脚点“数据来源与运行状态”看 22 个信源状态；点“推送预览”看每日总结 Markdown 分页预览。
+7. 页脚“看板说明”可查看说明；任何页面都应显示“不构成投资建议”。
 
-如果希望启用 AI 深度解读，需要自己注册 DeepSeek 开放平台账号并创建 API Key：
-
-1. 打开 https://platform.deepseek.com ，按页面提示注册/登录（这是 DeepSeek 官方平台，账号与充值只有你本人能操作）。
-2. 按平台页面提示完成所需认证，并在账户余额页面确认是否有可用余额。DeepSeek API 是按量计费的付费服务，不承诺免费额度；是否赠送、最低充值金额、支付方式和最新单价以平台页面为准，不会自动续费。
-3. 打开 https://platform.deepseek.com/api_keys ，点击 **创建 API key**，名称可填 `a-share-briefing`；创建后立即复制保存（完整 Key 通常只显示一次）。
-4. 回到 GitHub 仓库的 **Settings → Secrets and variables → Actions → Secrets → New repository secret**，Name 填 `DEEPSEEK_API_KEY`，Secret 粘贴刚才的 Key，点击 **Add secret**。不要发到聊天、Issue 或截图里。
-5. 打开仓库 **Actions → Update finance dashboard → Run workflow**，`mode=auto`、`push=false` 先测试 AI 解读；成功后看板“解读覆盖”会出现 AI 条数。
-
-按当前项目的限额（每轮最多 40 条、批大小 4、最多 10 批）和官方 `deepseek-flash` 按量价格，费用通常很低，但实际以你的行情、输入输出长度和平台账单为准。模型名默认已设为当前官方文档列出的 `deepseek-flash`；如果 DeepSeek 以后调整模型名，在仓库 **Settings → Secrets and variables → Actions → Variables** 新增或修改 `DEEPSEEK_MODEL` 即可，无需改代码。
-
-**如果不想付费**：可以继续使用现在的规则摘要模式，或以后换用其他提供免费试用的 OpenAI 兼容服务——需要该服务提供一个 API Key；在仓库 **Variables** 设置 `DEEPSEEK_BASE_URL` 为该服务的接口地址（不要带 `/chat/completions`）、`DEEPSEEK_MODEL` 为对应模型名，并在 **Secrets** 填 `DEEPSEEK_API_KEY`。不同服务对 JSON 模式的兼容性不同，是否免费、额度和稳定性由该服务决定；推荐先用 `push=false` 测试，不合用时再换回规则模式。
-
-### 本地配置 DeepSeek（可选）
-
-复制 `.env.example` 为 `.env`，填入：
-
-```dotenv
-DEEPSEEK_API_KEY=你的Key
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-flash
-WECOM_WEBHOOK_URL=你的企业微信群机器人Webhook
-DASHBOARD_URL=http://127.0.0.1:8000
-```
-
-`.env` 已被 `.gitignore` 忽略，不会进仓库。获得 Key：登录 `https://platform.deepseek.com` → 左侧 **API keys** → **创建 API key** → 复制并妥善保存（只显示一次；账户需有可用余额）。然后重新运行：
+本地手动模拟运行（不会改变四时段规则，只是用当前北京时间决定生成摘要）：
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.cli run --mode full
+# 完整采集 + AI + 生成看板；不推送（安全测试）
+.\.venv\Scripts\python.exe -m app.cli run --mode auto --no-ai --push never
+
+# 接入本地 .env 的 DeepSeek（可选）并生成
+.\.venv\Scripts\python.exe -m app.cli run --mode auto --push never
+
+# 只生成每日总结 Markdown 预览，不发送、不需要 Webhook
+.\.venv\Scripts\python.exe -m app.cli preview-push --mode daily --output push-preview.md
 ```
 
-## 部署到公网（GitHub Pages，免费）
+本地 `.env` 可参考 `.env.example`：`DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL`、`WECOM_WEBHOOK_URL`、`DASHBOARD_URL`；`.env` 已被 `.gitignore` 忽略。没有 Key 时所有条目使用规则摘要，仍可完整运行；需要时到 `https://platform.deepseek.com/api_keys` 创建 Key（按量计费，是否赠送/余额与单价以官方页面为准），不要发到聊天或截图中。
 
-> **当前项目已完成部署，无需重复操作。** 实际看板：https://beandarryl379.github.io/news-Lanfanger/ 。以下步骤用于重建、迁移或改为部署到你自己的 GitHub 账号；当前仓库已发布，第 1 步已完成，第 2 步已开启，可直接从第 3 步配置密钥开始。全程网页/桌面客户端点击，不需要写代码。
+## 部署、定时与手动触发
 
-### 第 1 步：把代码放进 GitHub 仓库
+仓库已开启 GitHub Pages（Source = GitHub Actions）。公开链接：`https://beandarryl379.github.io/news-Lanfanger/`。如果你迁移仓库或绑定自定义域名，链接按 GitHub Pages 规则变化；被改名后旧链接会 404。
 
-最简单的方法是用 **GitHub Desktop**（会自动带上 `.github` 隐藏目录）：
+### 四个时段自动更新
 
-1. 下载安装 `https://desktop.github.com/`，打开后点击 **Sign in to GitHub.com** 登录（没有账号先到 `https://github.com/signup` 注册）。
-2. 点击 **File → Add local repository…**，选择本项目文件夹 `D:\ds工作区（重要）\财经推送`。
-3. 如果提示不是 Git 仓库，点击 **create a repository**；Name 填 `a-share-briefing`，保持本地路径不变，点击 **Create Repository**。
-4. 点击上方 **Publish repository**；取消勾选 **Keep this code private**（必须是公开仓库，免费 Pages 才能公开访问）；点击 **Publish repository**。
-5. 浏览器打开 `https://github.com/<你的用户名>/a-share-briefing` 应能看到文件。
+- 工作流：`.github/workflows/update-dashboard.yml`
+- 主 cron：`0 0,4,10,13 * * *`（UTC）= 北京时间 08:00、12:00、18:00、21:00。
+- 补偿 cron：`25 * * * *`，每小时第 25 分检查 `site/data.json` 的 `generated_at` 是否已覆盖最近应出的时段；已覆盖则跳过，未覆盖才补跑。手动触发始终执行。
+- 21:00 档若带 Webhook，会自动生成并发送一次“每日总结”；其他三档只更新看板；错过 21:00 但在下一交易日 08:00 前补跑成功，仍会补发；08:00 之后的新档只更新看板，需要补发时用手动 `push=true`。
+- GitHub Actions 的 `schedule` 可能延迟、丢触发或仓库 60 天无活动后被暂停；这是平台限制。看到延迟先打开 Actions 最近一次运行状态；若定时未准点，在 Actions 页面点 **Enable workflow**，或直接手动运行。
 
-> 仓库名可以自定，下面的链接和设置按你的实际用户名/仓库名替换。也可以在 GitHub 网页新建公开仓库后，用 GitHub Desktop 发布到该仓库。
+### 手动触发一次（含“四时段”说明）
 
-### 第 2 步：开启 GitHub Pages（Source 选 GitHub Actions）
+页面上的 cron 只能按真实时钟运行；手动触发无法“指定 08:00/12:00”——选 `auto` 时总是用当前北京时间的最近时段，选 `full` 时做 30 天全量。要立刻验证新版或补发，按以下步骤：
 
-1. 仓库页面顶部点击 **Settings**。
-2. 左侧点击 **Pages**。
-3. **Build and deployment → Source** 选择 **GitHub Actions**（不要选 Deploy from a branch）。
-4. 不需要选模板，等下一步手动运行工作流即可。
+1. 打开仓库 **Actions** → 左侧 **Update finance dashboard** → **Run workflow**。
+2. 下拉选项：
+   - `Branch`：`main`
+   - `mode`：`auto`（按当前北京时间生成摘要）或 `full`（30 天全量）
+   - `push`：默认 `false`（不推送，安全）
+   - `preview`：默认 `false`；设 `true` 只生成企业微信每日总结预览，不发消息、不抓取、不改数据
+3. 点绿色 **Run workflow**，等 `Collect, analyze, build and commit` 和 `Deploy to GitHub Pages` 都变绿（首次/全量可能 3–10 分钟；AI 处理更慢）。
+4. 成功后可打开公开链接并在手机上检查；Actions 运行页的 **Summary** 会显示本次数据与推送情况。
 
-### 第 3 步：配置 Secrets 与 Variables
+常用组合：
 
-仓库页面 → **Settings** → 左侧 **Secrets and variables** → **Actions**。
+| 目的 | mode | push | preview |
+|---|---|---|---|
+| 只测试代码/生成看板，不推送 | auto 或 full | false | false |
+| 测试真实企业微信推送（需已配 Webhook） | auto | **true** | false |
+| 只看推送内容、不发送 | 任意 | false | **true** |
 
-在 **Secrets** 标签下点 **New repository secret**，逐条添加（名称严格区分大小写）：
+- 定时运行自动发送每日总结，不需要人工点击；但 GitHub 队列可能延迟。若要定时更准时，只能外接可靠定时器、由它调用 GitHub API 触发 `workflow_dispatch`，不在本免费方案内，本项目不代收任何账号凭据。
+- `preview=true` 时会跳过入库/部署，只在 Actions Summary 和 Artifact `wecom-preview` 输出 Markdown；也可直接在页面页脚点“推送预览”。
 
-| Secret 名称 | 值 | 是否必须 |
-|---|---|---|
-| `DEEPSEEK_API_KEY` | DeepSeek API Key | 想要 AI 解读则必须；不填看板仍可运行，只是全部使用规则摘要 |
-| `WECOM_WEBHOOK_URL` | 企业微信群机器人 Webhook 完整地址 | 想要微信推送则必须；不填则每次跳过推送并记录日志 |
+### 企业微信群机器人 Webhook
 
-在 **Variables** 标签下点 **New repository variable**（可选）：
+1. 打开企业微信客户端 → 进入一个**企业内部群**（外部群/有个人微信成员的群不能添加群机器人）。
+2. 群聊右上角 **…** → **群机器人** → **添加机器人** → **新创建一个机器人**，填名字（如“财经情报助手”）。
+3. 复制生成的 Webhook（形如 `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...`）。
+4. 回到 GitHub 仓库 → **Settings → Secrets and variables → Actions → Secrets → New repository secret**，Name 填 `WECOM_WEBHOOK_URL`，Value 粘贴完整地址，保存；不要发到聊天或截图里。Key 已配好，无需重复添加。
+5. 用上表“测试真实企业微信推送”组合手动运行；成功条件：Actions 绿色，群内收到标题、Top 条目、核心事实、方向/影响、板块、看板链接和免责声明；超长自动分页（最多 2 页），失败写入日志且不阻塞看板更新。页面页脚会显示推送状态。
+6. 更换 Webhook：在同一 Secrets 位置点 `WECOM_WEBHOOK_URL → Update`；旧机器人建议删除。怀疑泄漏时删除机器人并重建。
 
-| Variable 名称 | 值 | 说明 |
-|---|---|---|
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | 不填默认就是官方地址 |
-| `DEEPSEEK_MODEL` | `deepseek-flash` | 不填默认就是该模型；DeepSeek 以后改模型名时可在这里覆盖 |
-| `DASHBOARD_URL` | `https://<用户名>.github.io/<仓库名>/` | 推送里的看板链接；不填会按 GitHub Pages 规则自动推导；以后绑定自定义域名/Cloudflare 镜像时改成公网地址 |
-| `ENABLE_CLOUDFLARE_PAGES` | `true` | 只有启用 Cloudflare 镜像时才填，见下文 |
+**推送到个人微信**：企业微信群机器人不能私聊或推到个人微信；外部群不支持机器人。可行的官方替代是用企业微信**自建应用** + 接收人关注“微信插件”，需要企业管理员提供 `CorpID`、`AgentId`、应用 `Secret` 并配置可信 IP/可见范围，且受微信插件策略与额度限制；本项目未实现该适配器。`itchat`/`Wechaty` 等非官方个人微信机器人有封号、掉线和协议失效风险，不采用。
 
-> 提醒：GitHub 网页上 Secrets 填写后不可再查看，只能更新；不要把 Key/Webhook 粘贴到 Issue、代码或聊天截图里。
+### Cloudflare Pages（可选镜像，未开启）
 
-### 第 4 步：手动触发一次（先不推送）
+`.github/workflows/update-dashboard.yml` 内置 `cloudflare` 作业，默认关闭。若国内访问 GitHub Pages 不稳定：注册/登录 Cloudflare → **Workers & Pages → Create → Pages** 创建 Direct Upload 项目；在 **My Profile → API Tokens** 创建带 **Account → Cloudflare Pages → Edit** 的 Custom Token；复制 Account ID；在 GitHub 仓库 Secrets 增加 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`，Variables 增加 `ENABLE_CLOUDFLARE_PAGES=true`（可选 `CLOUDFLARE_PROJECT_NAME`），再手动触发工作流。`.pages.dev` 在国内的可达性同样受网络影响，不保证稳定。
 
-1. 仓库页面顶部点击 **Actions**。
-2. 左侧点击工作流 **Update finance dashboard**。
-3. 右侧点击 **Run workflow**。
-4. 下拉选项中：Branch 选默认分支（通常是 `main`）；`mode` 选 `full`（全量测试，处理最近 30 天）；`push` 选 `false`（本次不推送）。
-5. 点击绿色 **Run workflow**。
-6. 等待页面出现这次运行记录：`update` 任务绿色 → `deploy` 任务绿色；总耗时第一次通常 3–10 分钟（AI 处理时更久）。
+## 如何修改配置（自维护）
 
-当前仓库已成功运行过，实际地址为：
+所有配置在 `config/` 下；改完提交到 `main`，下次 Action 自动生效。修改前建议先在本地执行 `pytest -q`，JSON/YAML 写错时 `config.py` 会给出明确错误，不会带着坏配置上线。
 
-```text
-https://beandarryl379.github.io/news-Lanfanger/
+### 1. 事件日历 `config/events.yaml`
+
+只登记你核实过的“极其重要”事件；`importance` 只能是 `extreme`，日期/时间均为北京时间。把文件末尾的 `events: []` 改成：
+
+```yaml
+events:
+  - id: fed-fomc-2027-03
+    date: "2027-03-18"
+    time: "02:00"            # 可留空；跨夜请直接写北京时间
+    title: "美联储议息结果公布"
+    importance: extreme
+    impact: "利率路径影响全球风险偏好，A股成长板块、黄金与汇率敏感行业波动可能放大。"
+  - id: nvda-earnings-2027-q4
+    date: "2027-02-25"
+    time: ""
+    title: "英伟达财报公布"
+    importance: extreme
+    impact: "全球 AI 算力资本开支预期可能变化，关注 A 股算力/光模块/服务器产业链传导。"
 ```
 
-如果你把仓库改名或迁移到自己的账号，成功后打开：
+- 删除/修改事件直接编辑对应条目；不填事件就不标圆点。未核实的日期不要填。
+- `time` 可留空；跨夜事件直接写北京时间对应日期时间。`impact` 是事件说明，不是投资建议。
+- 看板会在近 15 日日期条显示金点；点击日期后可看事件名称、时间与说明。事件每天随站点数据生成，改完等下次刷新或手动触发即可。
 
-```text
-https://<你的用户名>.github.io/<仓库名>/
-```
+### 2. 细分板块标签 `config/sectors.json` 与行业 `config/industries.json`
 
-如果仓库名是 `<你的用户名>.github.io`，链接是 `https://<你的用户名>.github.io/`。链接可直接发给别人，公开只读，不展示任何密钥。
+- `config/sectors.json`：细颗粒度主题/板块字典，每个条目 `{"name": "CPO", "aliases": [...], "keywords": [...]}`。这些 `name` 是界面筛选、可视化表格和 AI 可用的标准板块名；可直接增删条目或补充同义词/关键词，例如新增 `"光刻机"`、`"商业航天"`。当前预置 33 个主题，包括 CPO、NPO、PCB、MLCC、光模块、AI算力、半导体、存储、新能源、医药、消费、地产、金融、军工等。
+- `config/industries.json`：一级行业（如“半导体”“AI与算力”“汽车”）及其 `keywords`（匹配行业）和 `sectors`（该行业下的细分板块）。板块筛选 chip 来自这里与 `sectors.json`。
+- 修改后重跑 `generate` 即可看到筛选变化；新名称也会进入 AI 提示词白名单，提示词不要写死列表。
 
-### 第 5 步：测试企业微信推送
+### 3. 过滤纯个股琐事 `config/filter_rules.json`
 
-先按下一节创建好企业微信群机器人和 Webhook，并已填入 Secret。然后：
+- `enabled`：设为 `false` 可临时停用过滤（不建议长期关闭，否则信息流会重新出现减持/回购等公告）。
+- `trivial_patterns`：Python 正则数组，命中视为琐事；`keep_patterns`：行业级重大影响证据（如“龙头”“产业链”“技术突破”“出口管制”“反垄断”“资本开支”等）。仅在命中琐事且没有 `keep_patterns` 证据时才过滤。
+- `max_daily_news`（默认 40）与 `max_slot_news`（默认 10）控制进入库存/每时段数量；想多保留可调大，但会增加 AI 费用和页面信息量。
+- 过滤结果与原因写入 `data/logs/briefing.log`；被过滤条目不调用 AI、不进看板、不推送。
 
-1. **Actions → Update finance dashboard → Run workflow**。
-2. `mode` 选 `auto`，`push` 选 **`true`**。
-3. 点击 **Run workflow**。
+### 4. 核心事实与 AI 字段提示词 `config/prompt.txt`
 
-成功条件：Actions 绿色；群机器人收到带标题、Top 条目、方向/行业、看板链接和免责声明的 Markdown 消息（超过一页会分页，最多 2 页并提示查看看板）；看板页脚“企业微信推送”状态显示成功时间。若推送失败，查看 Actions 运行日志或 `data/logs/briefing.log`，不会阻塞看板更新。
+- 直接编辑角色、核心事实要求、重要度/影响等级、行业/板块/个股规则、传导逻辑、风险等段落。
+- 核心事实要求：建议 50–80 字，硬性校验 40–140 字；必须独立生成、不能复述标题，必须交代事件主体 + 关键动作/结论 + 影响对象/方向；信息不足写“原文未披露具体措施/影响待确认”。
+- 字段名（`core_fact`、`importance_level`、`direction`、`stocks`、`sector_impact`、`stock_impact`、`relevance`、`driver_event` 等）不要改，否则 JSON 校验不通过会降级规则摘要；程序还强制枚举、字数、方向、个股真实性和“不构成投资建议”等安全校验。
 
-## 创建企业微信群机器人 Webhook
+### 5. 运行参数 `config/settings.json`
 
-1. 打开企业微信（手机或电脑客户端）→ 进入一个**企业内部群**（群机器人只支持企业微信内部群，不支持外部群/个人微信群）。
-2. 群聊右上角 **…**（或群设置）→ **群机器人** → **添加机器人** → **新创建一个机器人**。
-3. 填写机器人名字（例如“财经情报助手”）→ 点击 **添加**。
-4. 复制生成的 **Webhook 地址**（形如 `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...`）。
-5. 粘贴到 GitHub 仓库的 `WECOM_WEBHOOK_URL` Secret。
+- `display.calendar_days`=15、`today_top_n`=6、`industry_focus_limit`=36、`table_limit`=40。
+- `ranking`：`importance_weight`、`authority_weight`、`category_bonus`、`policy_bonus`、`breaking_bonus`、`global_leader_bonus`、`strength_bonus`、`relevance_bonus`、`level_bonus`、`digest_top_n`（默认 8 条每日总结）。
+- `ai`：`batch_size`=4、`max_batches_per_run`=8、`max_items_per_run`=32、`temperature`=0.2、`max_tokens`=3600、`timeout_seconds`=90、`max_summary_chars`。想省钱可把 `max_items_per_run` 调小（如 16）。
+- `push`：`daily_summary_hour`=21（自动总结时点）、`top_n`=8、`max_pages`=2、`max_bytes`=3800（低于企业微信 4096 字节限制）、`timeout_seconds`=15。
+- `dedupe`：`window_hours`=72、`title_similarity_threshold`=0.62、`min_title_chars`=8。
+- 修改 JSON 后建议本地跑 `python -m pytest -q`，避免配置键名写错。
 
-安全提示：Webhook 地址等同于发言凭证，泄露后任何人都能往群里发消息；不要写进代码/截图。怀疑泄露时在企业微信里删除该机器人并重建，再更新 Secret。
+### 6. 信源、关键词、股票表与密钥
 
-### 推送到个人微信：可行方案、限制与风险
+- **信源**：`config/sources.json`，含 `id/name/category/authority/type/enabled/max_items`、`url`、`filter_global` 和 HTML 选择器；`enabled:false` 停用。财联社使用公开电报接口、第一财经使用公开列表接口、证监会使用公开 JSON 接口、央行/发改委按 robots 规则跳过；详见文件内备注。不要绕过登录/付费墙，失败保留历史数据。
+- **关键词**：`config/keywords.json`；可加政策、突发、利好/利空、全球影响关键词。
+- **股票表**：`config/stock_map.json` 5586 只 A 股；更新用 `.\.venv\Scripts\python.exe scripts\build_stock_map.py`。
+- **更换 DeepSeek Key**：仓库 **Settings → Secrets and variables → Actions → Secrets → DEEPSEEK_API_KEY → Update**。**更换模型/地址**：Variables 设置 `DEEPSEEK_MODEL` / `DEEPSEEK_BASE_URL`（`base_url` 不带 `/chat/completions`）。
+- 密钥/Webhook 只放在 GitHub Secrets 或本地 `.env`，不进代码、不进公开 `site/`；公开 JSON 不含账号、Key、Webhook，错误信息已脱敏。
 
-- **企业微信群机器人不能直接私聊或推送到个人微信**。它只能发到企业微信内部群；外部群（有个人微信成员的群）不支持添加群机器人，因此不存在“填个 Webhook 就推到个人微信”的官方方式。请使用企业微信接收推送，或让群内同事转发。
-- **可行的官方替代（本 MVP 未实现，需要额外授权和开发）**：注册企业微信并创建**自建应用**，把接收人加入应用可见范围；接收人在微信中关注“微信插件/企业微信插件”后，自建应用的应用消息可以出现在个人微信里。它需要企业管理员提供 `CorpID`、`AgentId`、应用 `Secret`，并配置可信 IP/应用可见范围，受企业微信与微信插件策略、额度、展示形式限制。需要的话我可以在你提供这些信息后增加一个适配器。
-- **不推荐的野路子**：`itchat`、`Wechaty` 等非官方个人微信机器人依赖逆向/网页协议，有**封号、掉线、消息延迟、协议随时失效**风险，且违反微信使用规范，不应作为稳定生产方案；本项目不采用。
-- **其他替代**：邮件（SMTP）、ServerChan/PushPlus 等第三方推送服务、钉钉/飞书群机器人。它们各有额度、实名、隐私与可靠性限制，也需要额外适配；其中第三方服务可能收费或采集内容，敏感信息需谨慎评估。
+## 回滚与故障处理
 
-## 定时任务说明
+### 回滚到旧版
 
-- Workflow 文件：[.github/workflows/update-dashboard.yml](.github/workflows/update-dashboard.yml)
-- 主 cron：`0 1,13 * * *`（UTC）= 北京时间每天 **09:00** 与 **21:00**；补偿 cron：`25 * * * *`（每小时第 25 分检查一次是否漏更）。
-- **GitHub Actions 的定时不是准点保证**：高峰期可能延迟几分钟到几小时，甚至丢弃，这是平台限制；2027-01-02 的 09:00 档就被延迟到 15:39 才启动。现在 `preflight` 任务会读取 `site/data.json` 的 `generated_at`，与最近应生成的 09:00/21:00 档期比较：已经生成则直接跳过主任务，确实漏更才补跑；手动触发永远执行。若恰好遇到 GitHub 短时故障，仍可能晚于整点，需要严格整点只能外接定时器（不在本免费方案内）。
-- 定时运行按当前北京时间自动取最近一个早晚报：早报覆盖前一日 21:00（含）至当日 09:00（不含）；晚报覆盖当日 09:00（含）至 21:00（不含）。
-- 仓库连续 60 天无任何提交活动时，GitHub 可能自动禁用定时工作流；在 Actions 页面点 **Enable workflow** 即可恢复。
-- 手动触发可随时用 `mode=full` 做全量；手动触发默认 `push=false` 不打扰群，也支持按需推送。
+最简单：在 GitHub Desktop 打开本项目 → **History** → 找到“第二阶段”提交（提交信息以 `feat:` 开头）→ 右键 **Revert commit** → **Push origin**。GitHub Pages 不会因普通 push 自动重新部署（本工作流只由 schedule/workflow_dispatch 触发），所以推送后到 **Actions → Update finance dashboard → Run workflow**，`mode=auto`、`push=false`、`preview=false` 手动生成并部署回旧版。若只改坏了某个配置，单独把该文件改回上一个版本并手动触发即可，不必整包回滚；回滚前可先复制一份 `data/news.db` 与 `config/` 作为备份。
 
-## 如何修改配置
-
-所有配置都在 `config/` 下，改完提交即可，GitHub Actions 下次运行自动生效；不需要改代码。
-
-### 1. 修改信源 `config/sources.json`
-
-每个信源关键字段：
-
-```json
-{
-  "id": "unique_id",
-  "name": "显示名称",
-  "category": "domestic | official | disclosure | global",
-  "authority": 4,
-  "type": "cls_api | yicai_api | csrc_api | rss | html",
-  "enabled": true,
-  "max_items": 20
-}
-```
-
-- `enabled` 改为 `false` 即停用；`authority` 1–5，越高越优先。
-- RSS 源填 `url`，可加 `"filter_global": true`（只保留可能影响 A 股的关键词内容）。
-- HTML 源填 `url`、`item_selector`、`link_selector`、`title_selector`、`summary_selector`、`date_selector` 等；CSS 选择器需对应目标页面结构，站点改版后可能需要更新。
-- 财联社使用公开电报接口（不走公共 RSSHub，稳定性更好）；第一财经使用公开列表接口。
-- 中国证监会使用其官网栏目页调用的公开 JSON 接口（`csrc_api`，无需登录、不绕过 robots），优先采用接口返回的北京时间展示字段；页面改版导致接口失效时会在看板显示失败并保留其他来源数据。
-- 财政部、国家外汇管理局使用官网静态列表 HTML；WSJ 的公开 RSS 当前返回的条目均早于 30 天时间窗，因此显示为空，不是程序故障。
-- 当前有 5 个信源因不稳定/页面结构变化/会混入导航临时禁用，`config/sources.json` 内有备注；启用前建议先手动运行一次查看日志，确认没有大量无关条目。
-
-### 2. 修改关键词 `config/keywords.json`
-
-可调整：`policy_keywords`（政策）、`strong_policy_keywords`（高优先政策）、`breaking_keywords`（突发）、`positive/strong_positive`、`negative/strong_negative`、`global_impact_keywords`（过滤全球事件）。中英文均可，按数组添加。
-
-### 3. 修改行业/板块 `config/industries.json`
-
-每个行业包含 `name`、`keywords`（匹配行业）、`sectors`（可选板块）。可新增行业/关键词/细分板块，Prompt 会自动把当前行业名列表带给 AI。改完重启/重新运行即可。
-
-### 4. 修改 AI 提示词 `config/prompt.txt`
-
-可直接编辑器打开修改角色、分析要求、字段说明和“不编造个股”等约束。**注意**：程序仍会强制校验输出字段、方向枚举、字数与个股真实性，提示词不能绕过这些安全校验。建议保留 JSON 字段名不变，否则会触发规则降级。
-
-### 5. 修改排序、AI 限额、推送设置 `config/settings.json`
-
-- `ranking`：重要度/权威度权重、类别奖励、政策与突发奖励、早晚报 Top N（`digest_top_n`）。
-- `ai`：`batch_size`（默认 4）、`max_batches_per_run`（默认 10）、`max_items_per_run`（默认 40）、`max_summary_chars`、`model`、`max_tokens`。想省钱可把 `max_items_per_run` 调小，如 12。
-- `push`：`top_n`、`max_pages`、`max_bytes`（不超过 4096 字节）、超时时间。
-- `dedupe`：标题相似度阈值、时间窗。
-
-### 6. 更换 DeepSeek Key / 更换企业微信 Webhook
-
-- **DeepSeek Key**：仓库 **Settings → Secrets and variables → Actions → Secrets → DEEPSEEK_API_KEY → Update**，粘贴新 Key 保存；无需改代码或重新部署。
-- **企业微信 Webhook**：按前文重建机器人并复制新 Webhook，到同一处点 `WECOM_WEBHOOK_URL → Update` 保存。旧机器人建议删除。
-- 本地更换：修改 `.env` 后重新运行即可。
-
-### 7. 更新股票代码表（可选，季度级维护）
-
-`config/stock_map.json` 当前含 5586 只 A 股映射（标准代码/交易所 + 名称 + 别名）。有新 IPO 或更名时可运行：
-
-```powershell
-.\.venv\Scripts\python.exe scripts\build_stock_map.py
-```
-
-该脚本从公开行情列表拉取代码与名称；失败时可继续使用旧表，不会影响看板启动。
-
-## 国内访问不稳定时的 Cloudflare Pages 镜像
-
-GitHub Pages 在国内部分网络/地区可能较慢或间歇不可用。可选 **Cloudflare Pages** 做镜像，工作流已经内置可选部署任务（默认关闭）：
-
-1. 注册/登录 `https://dash.cloudflare.com`。
-2. 左侧 **Workers & Pages → Create（或 Create application）→ Pages**。先创建一个 Direct Upload 项目（名字例如 `a-share-briefing`），用于承载后续自动部署。
-3. 右上角头像 → **My Profile → API Tokens → Create Token → Create Custom Token**：权限选 **Account → Cloudflare Pages → Edit**，账号资源选你的账号，创建后复制 Token。
-4. 在 Cloudflare 控制台 URL 或账号首页复制 **Account ID**。
-5. 回到 GitHub 仓库 **Settings → Secrets and variables → Actions**：
-   - Secrets 新增 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。
-   - Variables 新增 `ENABLE_CLOUDFLARE_PAGES=true`；可选 `CLOUDFLARE_PROJECT_NAME=a-share-briefing`（不填默认此名）。
-6. 重新手动触发工作流（`push=false` 即可）。`update` 成功后会出现 `cloudflare` 任务；成功后访问 `https://<项目名>.pages.dev`。
-7. 想要更稳定/好记的地址：Cloudflare 项目 → **Custom domains → Set up a custom domain**，把自有域名接入；然后把 GitHub 的 `DASHBOARD_URL` 改成该地址，推送里的链接才会指向它。
-
-说明：`cloudflare` 任务独立于 `deploy`，失败不会阻塞 GitHub Pages；它是额外镜像，不替代主站。`.pages.dev` 在国内的可达性也受网络与地区影响，不能保证；若有自有域名可绑自定义域名并测试目标网络。Cloudflare Pages 免费额度很高，个人财经看板流量完全够用；具体限制以 Cloudflare 官网当前政策为准。
-
-## 常见故障排查
+### 常见问题
 
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
-| Actions 里 `update` 成功但 `deploy` 失败 | Pages Source 未设为 GitHub Actions，或仓库 Pages 未开启 | Settings → Pages → Source 选 GitHub Actions；确认仓库公开；重跑工作流 |
-| 看板显示“抓取失败”或很旧的时间 | 个别信源临时不可用/反爬；流水线保留了上次数据 | 打开看板“信源状态”查看哪个源失败；等待下轮重试或调整/禁用该源；不影响其他来源 |
-| 看板全部是“规则摘要” | 未配置 `DEEPSEEK_API_KEY`、Key 余额不足或 AI 调用失败 | 检查 Secret 名称与 Key；查看 Actions 日志里的 `AI 批次失败`/`AI 条目校验失败`；看板仍保留规则摘要 |
-| DeepSeek 报 401/402/429 | Key 无效、余额不足、限流或额度受限 | 到 DeepSeek 平台检查 Key 与余额；调小 `max_items_per_run`、`batch_size`，下轮会自动重试批次级失败的规则摘要 |
-| AI 解读被降级且不再变化 | 该条 AI 输出未通过校验，已标记 `rule_failed` 避免重复扣费 | 如需重试，你可在本地删除该事件对应的 `analyses` 行（需谨慎），或等待聚类发生变化；正常情况建议保留（规则摘要仍可用） |
-| 企业微信没收到消息 | Secret 未填、Webhook 错误、机器人被移出群/删除、内容超限 | 检查 `WECOM_WEBHOOK_URL`；在企业微信确认机器人在群内；看 Actions 日志的 `企业微信推送失败` 或页脚推送状态；手动用 `push=true` 重试 |
-| 看板上没有“AI 解读”字样 | 本轮 AI 额度用尽或 Key 未配置，剩余条目为规则摘要 | 看板顶部/卡片会标记“规则摘要”；下轮会按重要度优先继续处理尚未 AI 的条目 |
-| 国内打开 GitHub Pages 很慢/打不开 | 网络可达性问题 | 使用上文 Cloudflare Pages 镜像或自定义域名；也可用其他静态托管镜像 `site/` 目录 |
-| 手动触发的“Run workflow”按钮灰色 | 没有仓库写权限（非仓库管理员/协作者）或 fork 仓库 | 用仓库管理员账号操作；fork 仓库默认禁用工作流，需在 Actions 页面确认启用 |
-| 定时任务未准点执行 | GitHub Actions 定时队列延迟或丢弃、仓库 60 天无活动被禁用 | 工作流已增加每小时 `:25` 的漏更补偿检查；若仍长时间未更新，先看 Actions 最近运行是否成功；在 Actions 页面确认工作流已启用；要求严格整点需外部定时器（不在本免费方案内） |
-| Windows 本地运行报 `Activate.ps1` 无法加载 | PowerShell 执行策略限制 | 不要激活脚本，直接使用 `.\.venv\Scripts\python.exe` 执行命令（本 README 全部这样写） |
-| pip 安装很慢 | 默认源网络问题 | 可在 `pip install` 后加 `-i https://pypi.tuna.tsinghua.edu.cn/simple` |
+| Actions 未在 08:00/12:00/18:00/21:00 准点启动 | GitHub `schedule` 队列延迟/丢弃 | 先看 Actions 最近运行；工作流每小时 `:25` 会补偿；也可手动 `Run workflow`。严格整点需外部定时器 |
+| 看板仍是旧样式 | 最新代码还没推到 `main`、Pages 还没部署或浏览器缓存 | 看 Actions 最新运行是否绿色；确认站点 URL 正确；手机可强刷/清缓存；等待 1–2 分钟 |
+| 每日总结没推送 | `WECOM_WEBHOOK_URL` 未配；21:00 之外；Webhook 群不是企业内部群；机器人被移除 | 在 Secrets 确认；页脚“推送预览”先验证内容；用 `push=true` 手动补发；看 Actions 日志“企业微信推送失败” |
+| 外部群找不到群机器人入口 | 外部群不支持群机器人 | 新建企业内部群并添加机器人；不能直接推个人微信；替代方案见上文 |
+| 看板全是规则摘要 | 未配置 Key、余额不足、AI 限流/校验失败 | 检查 Secret 和 DeepSeek 余额；看 Actions 日志 `AI 批次失败`/`AI 条目校验失败`；调低 `max_items_per_run`；规则摘要保证不空白 |
+| 当日文章很少或利好表格为空 | 个股琐事被过滤；表格默认只显示 P0–P2；当前日期无数据 | 表格“重要程度”切到“全部级别”；看 `data/logs/briefing.log` 过滤原因；调 `filter_rules.json` 或 `max_slot_news`；切换有数据的日期 |
+| 信源失败/为空 | 站点 robots 限制、临时不可用、RSS 窗口内无新条目 | 看“数据来源与运行状态”；保留上次成功数据；维护/停用对应源；不要绕过 robots 或登录 |
+| `events.yaml` 不显示事件 | 日期不在近 15 日；`importance` 不是 `extreme`；YAML 格式错误 | 检查日期/缩进/引号；改完本地运行 `pytest -q` 或 `generate` 查看配置错误日志 |
+| 分享按钮复制失败 | 非 HTTPS 或浏览器未授权剪贴板 | 手机/电脑直接复制地址栏链接；公网为 HTTPS，正常可用 |
+| 想更新股票表 | 新股上市/更名 | 运行 `scripts/build_stock_map.py`，校验失败不会破坏旧表 |
+| 定时 workflow 被自动禁用 | 仓库 60 天无活动 | Actions 页面点 **Enable workflow**；保持偶尔手动跑一次 |
+| 表格/筛选项异常或配置改坏 | JSON/YAML 语法错误、字段改动 | 本地 `pytest -q` 快速定位；按“回滚”恢复上一版或只回退该文件 |
 
-**日志位置**：本地 `data/logs/briefing.log`；GitHub Actions 页面每次运行的日志；数据库 `runs` 表保存每轮状态统计（`update` 步骤会把数据库提交回仓库，日志文件不入库）。
+**日志位置**：本地 `data/logs/briefing.log`；GitHub Actions 页面每次运行日志；SQLite `runs` 表存每轮统计。日志和密钥不进 Git。
 
-**安全边界**：`.env`、日志、Webhook、DeepSeek Key 不进 Git、不进 `site/`、不进前端 JSON；公开站点只包含展示字段；错误信息会脱敏。API Key 只在服务端调用 DeepSeek 时使用。
+## 验收清单（对应用户第二阶段 10 条）
 
-## 验收清单映射
+1. 紧凑头部 + 标题与更新时间：✅ 本地 390/1440px 实测无横向溢出（公网以部署后为准）。
+2. 近 15 日日历可点任意日期、无数据/有数据状态明确：✅；重大事件只标 `events.yaml` 的 `extreme`，初始为空不编造；添加后金点/说明由单测与浏览器覆盖。
+3. 频道为今日重要/国内/国际/利好表格 + 板块多选 + 搜索，已取消早晚报：✅。
+4. 每日 8/12/18/21 四时段 cron + 补偿：✅ 工作流已配置；真实定时是否准点由 GitHub 平台决定。
+5. 利好可视化表格字段完整、可筛选排序、移动横向滚动、无个股不编造：✅。
+6. 纯个股琐事不进入信息流，行业级重大事项保留：✅ 规则 + 日志；边境案例可调规则。
+7. 优先级/板块影响/个股影响有梯度并限流：✅ P0–P3、P0–P5、强中弱；`max_daily_news`/`max_slot_news`。
+8. 移动优先专业财经 App 风格、一屏多条：✅ 本地移动端截图/自动检查通过。
+9. 核心事实首屏可读、不复述标题、说清结论与为什么重要；企业微信推送也使用核心事实：✅ 提示词、硬校验与推送模板已实现；AI 已缓存旧条目会在下轮新数据中更新。
+10. 每条带“不构成投资建议”、不编造个股代码、不暴露密钥：✅ 校验 + 测试 + 公开站点只读。
 
-1. 公网链接：已上线并在公网实测 `https://beandarryl379.github.io/news-Lanfanger/`，桌面 1440px 与手机 390px 均可打开、真实渲染、可分享；公开只读，不展示密钥。
-2. 每天 09:00/21:00 更新 + 微信摘要：Actions 主 cron `0 1,13 * * *` 与每小时漏更补偿检查已随默认分支生效，schedule 真实触发过一次（被 GitHub 延迟约 6 小时 39 分，随后自动更新并部署成功）；WeCom 推送代码与测试已完成；仍需配置 `WECOM_WEBHOOK_URL` 才能收到真实微信推送。
-3. 每条资讯核心事实与行业/板块/个股解读：已实现；无明确个股显示“未明确对应个股”；测试与真实数据审计覆盖 AI 编造代码拦截、本地表回填、全称子串/歧义名称/数据来源名误关联拦截。
-4. 行业、板块、个股、关键词筛选与搜索：已实现，移动端折叠筛选面板；浏览器自动检查通过。
-5. 更新时间、来源链接、免责声明：看板页头/页脚、卡片详情与推送均包含。
-6. 抓取或 AI 失败有日志、不空白：单元测试 + 手工故障模拟覆盖；失败保留上次数据。
-7. 最终交付说明：本 README 覆盖配置、改信源/关键词/提示词、手动触发、更换 Webhook、Cloudflare 备选与故障排查。
+## 还需要你配合的最小事项
 
-## 我需要你配合的最小事项
+公开看板已上线；AI Key 已配。唯一可选但尚未完成的是**真实企业微信推送**：
 
-仓库、看板与真实 AI 解读已经上线。我无法代替你登录企业微信后台创建机器人或替你保存私人密钥；微信推送是可选项，只有需要接收群消息时才需要做以下操作：
+1. 按上文“企业微信群机器人 Webhook”在企业微信**内部群**创建机器人。
+2. 到 https://github.com/beandarryl379/news-Lanfanger 的 **Settings → Secrets and variables → Actions → Secrets** 新增 `WECOM_WEBHOOK_URL`（只在 GitHub 网页填写，不要发到聊天/截图）。
+3. 打开 **Actions → Update finance dashboard → Run workflow**：`mode=auto`、`push=true`、`preview=false`，点 **Run workflow**；在群里确认收到每日总结。如失败，把 Actions 运行链接或报错日志发我。
 
-1. 打开 https://github.com/beandarryl379/news-Lanfanger → **Settings → Secrets and variables → Actions**，在 **Secrets** 中新增 `WECOM_WEBHOOK_URL`（密钥只在 GitHub 网页里填写，不要发到聊天或截图里；`DEEPSEEK_API_KEY` 已配置，无需重复添加）。
-2. 打开仓库 **Actions → Update finance dashboard → Run workflow**：Branch `main`，`mode` 选 `auto`，`push` 选 `true`，点击 **Run workflow**。
-3. 等待 `Collect, analyze, build and commit` 与 `Deploy to GitHub Pages` 都变绿，并在企业微信群确认收到早晚报摘要。若任何步骤报红，把运行链接或报错日志发我继续排查。
-
-即使不配置微信推送，公开看板也会继续按早晚报时间自动更新；本项目的本地版本也可用 `python -m app.cli serve` 查看。
+未配置 Webhook 时，看板仍会自动更新；你可以在页脚“推送预览”查看如果推送会发送的完整内容。

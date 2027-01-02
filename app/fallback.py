@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from typing import Any
 
 from .config import AppConfig
@@ -12,11 +13,87 @@ from .utils import (
     truncate_text,
 )
 
-DISCLAIMER = "本内容由AI基于公开信息生成，仅供信息参考，不构成投资建议。"
+DISCLAIMER = "本内容由公开信息聚合生成，部分解读由AI辅助完成，仅供信息参考，不构成投资建议。"
 DIRECTIONS = ("利好", "利空", "中性", "混合")
-STRENGTHS = ("强", "中", "弱")
+IMPORTANCE_LEVELS = ("P0", "P1", "P2", "P3")
+IMPACT_LEVELS = ("P0", "P1", "P2", "P3", "P4", "P5")
+IMPACT_LABELS = {
+    "P0": "极强", "P1": "很强", "P2": "强", "P3": "中等", "P4": "一般", "P5": "观察",
+}
+# 板块/个股影响程度使用四档；旧的 strength 字段继续保留并与之同步。
+STRENGTHS = ("极强", "强", "中", "弱")
+RELEVANCES = ("极高", "高", "中", "低")
 CONFIDENCES = ("高", "中", "低")
 NO_STOCK_TEXT = "未明确对应个股"
+ANALYSIS_VERSION = 2
+
+_IMPACT_TABLE = {
+    "P0": {"极强": "P0", "强": "P0", "中": "P1", "弱": "P2"},
+    "P1": {"极强": "P1", "强": "P2", "中": "P2", "弱": "P3"},
+    "P2": {"极强": "P3", "强": "P3", "中": "P4", "弱": "P4"},
+    "P3": {"极强": "P4", "强": "P4", "中": "P5", "弱": "P5"},
+}
+
+
+def derive_importance_level(importance: Any) -> str:
+    try:
+        value = int(importance)
+    except (TypeError, ValueError):
+        value = 3
+    if value >= 5:
+        return "P0"
+    if value == 4:
+        return "P1"
+    if value == 3:
+        return "P2"
+    return "P3"
+
+
+def importance_number(level: Any) -> int:
+    return {"P0": 5, "P1": 4, "P2": 3, "P3": 2}.get(str(level or "").upper(), 3)
+
+
+def derive_sector_impact(importance_level: str, strength: Any) -> str:
+    old = str(strength or "中")
+    if old == "极强":
+        return "极强" if importance_level in ("P0", "P1") else "强"
+    if old == "强":
+        return "极强" if importance_level == "P0" else "强"
+    if old == "中":
+        return "中"
+    if old == "弱":
+        return "弱" if importance_level == "P3" else "中"
+    return "中"
+
+
+def derive_relevance(importance_level: str, sector_impact: str, has_stocks: bool) -> str:
+    if has_stocks:
+        if importance_level in ("P0", "P1") and sector_impact in ("极强", "强"):
+            return "极高"
+        if sector_impact in ("极强", "强"):
+            return "高"
+        return "中"
+    if importance_level == "P0" and sector_impact in ("极强", "强"):
+        return "高"
+    if sector_impact in ("极强", "强") or importance_level == "P1":
+        return "中"
+    return "低"
+
+
+def derive_stock_impact(has_stocks: bool, sector_impact: str, confidence: str) -> str:
+    if not has_stocks:
+        return "弱"
+    if confidence == "高":
+        return "极强" if sector_impact in ("极强", "强") else "强"
+    if confidence == "中":
+        return sector_impact if sector_impact in ("强", "中") else "中"
+    return "弱"
+
+
+def derive_impact_level(importance_level: str, sector_impact: str) -> str:
+    level = importance_level if importance_level in IMPORTANCE_LEVELS else "P2"
+    impact = sector_impact if sector_impact in STRENGTHS else "中"
+    return _IMPACT_TABLE[level][impact]
 
 # These are listed companies whose names are also commonly used as media or
 # platform names. The rule fallback stays conservative and lets the AI decide
@@ -123,18 +200,40 @@ def detect_industries(text: str, config: AppConfig) -> tuple[list[str], list[str
     scored.sort(key=lambda item: (-item[0], item[1]))
     selected = [entry for entry in scored[:3]]
     industries = [entry[2] for entry in selected]
-    sectors: list[str] = []
-    for _score, _index, _name, hits in selected:
-        industry = config.industry_by_name.get(_name) or {}
-        for sector in industry.get("sectors", []):
-            if len(sectors) >= 6:
-                break
-            if sector not in sectors:
-                sectors.append(sector)
+    sectors = _detect_sector_tags(text, config, industries)
+    if not sectors:
+        for _score, _index, name, _hits in selected[:1]:
+            industry = config.industry_by_name.get(name) or {}
+            sectors = config.canonical_sectors(list(industry.get("sectors", [])))[:3]
     matched_keywords = dedupe_preserve_order(
         keyword for entry in selected for keyword in entry[3]
     )
     return industries, sectors, matched_keywords
+
+
+def _detect_sector_tags(text: str, config: AppConfig, industries: list[str]) -> list[str]:
+    """Score configurable fine-grained sector tags instead of returning all
+    sub-sectors of an industry. This is what makes filters like CPO/NPO/MLCC
+    meaningful and lets users edit `config/sectors.json` without touching code.
+    """
+    scored: list[tuple[float, int, str]] = []
+    for index, tag in enumerate(config.sector_tags):
+        name = str(tag.get("name") or "")
+        if not name:
+            continue
+        score = 0.0
+        for keyword in tag.get("keywords", []):
+            count = keyword_occurrences(text, keyword)
+            if count:
+                score += min(count, 3) * (1.0 + min(len(str(keyword)), 8) / 16.0)
+        if keyword_occurrences(text, name):
+            score += 1.5
+        if tag.get("industry") and tag.get("industry") in industries:
+            score += 0.25
+        if score > 0:
+            scored.append((score, index, name))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [entry[2] for entry in scored[:6]]
 
 
 def _inside_longer_legal_name(text: str, start: int, end: int) -> bool:
@@ -245,7 +344,7 @@ def estimate_importance(cluster: dict[str, Any], config: AppConfig) -> int:
     return max(1, min(5, level))
 
 
-def fallback_core_fact(cluster: dict[str, Any], max_chars: int = 40) -> str:
+def clean_summary(cluster: dict[str, Any]) -> str:
     summary = normalize_whitespace(cluster.get("summary") or "")
     summary = re.sub(
         r"^财联社\s*(?:\d{1,2}月\d{1,2}日)?\s*(?:电|讯)[，,]\s*", "", summary
@@ -254,11 +353,109 @@ def fallback_core_fact(cluster: dict[str, Any], max_chars: int = 40) -> str:
         r"^(?:证券时报|上海证券报|中国证券报|第一财经|新华社|央视新闻)[^，。:：]{0,12}[，,：:]\s*",
         "", summary,
     )
-    fact = summary or cluster.get("title") or ""
-    fact = fact.split("。", 1)[0].strip() if "。" in fact and len(fact.split("。", 1)[0]) >= 8 else fact
-    if len(fact) > max_chars:
-        fact = fact[: max_chars - 1].rstrip("，,；;、：: ") + "…"
-    return fact
+    return summary.strip()
+
+
+def _comparable(text: str) -> str:
+    return re.sub(r"[\s，。；;、：:！!？?（）()《》【】\"'“”‘’·\-—_]", "", str(text or ""))
+
+
+def core_fact_repeats_title(core_fact: str, title: str) -> bool:
+    """Reject a core_fact that merely copies or trims the headline."""
+    fact_norm = _comparable(core_fact)
+    title_norm = _comparable(title)
+    if not fact_norm or not title_norm:
+        return False
+    if fact_norm == title_norm:
+        return True
+    if title_norm in fact_norm:
+        remainder = fact_norm.replace(title_norm, "", 1)
+        if len(remainder) < 16:
+            return True
+    return SequenceMatcher(None, fact_norm, title_norm).ratio() >= 0.82
+
+
+def _strip_title_prefix(text: str, title: str) -> str:
+    if not text or not title:
+        return text
+    text_norm = _comparable(text)
+    title_norm = _comparable(title)
+    if title_norm and text_norm.startswith(title_norm) and len(text_norm) - len(title_norm) >= 8:
+        # Remove through the first punctuation after the headline portion.
+        cut = 0
+        matched = 0
+        for index, char in enumerate(text):
+            if _comparable(char):
+                matched += 1
+            if matched >= len(title_norm):
+                cut = index + 1
+                break
+        if cut:
+            rest = text[cut:].lstrip("，,。；;：:、 ")
+            if len(_comparable(rest)) >= 8:
+                return rest
+    return text
+
+
+def fallback_core_fact(
+    cluster: dict[str, Any],
+    max_chars: int = 110,
+    industries: list[str] | None = None,
+    direction: str = "中性",
+    sectors: list[str] | None = None,
+) -> str:
+    """Generate a substantive, non-title-only core fact for rule fallback.
+
+    It includes the most informative sentence available plus an explicit
+    impact/uncertainty clause. When the source only says a meeting or notice
+    happened, it states that no concrete measure was disclosed instead of
+    inventing one.
+    """
+    title = normalize_whitespace(cluster.get("title") or "")
+    summary = clean_summary(cluster)
+    fact_source = _strip_title_prefix(summary, title) if summary else ""
+    if not fact_source:
+        fact_source = title
+    fact_source = fact_source.strip(" 。；;")
+    # Prefer the first informative sentence; keep a second one only if short.
+    sentences = [part.strip() for part in re.split(r"(?<=[。！？!?])", fact_source) if part.strip()]
+    fact = ""
+    for sentence in sentences:
+        candidate = (fact + sentence).strip()
+        if fact and len(candidate) > 58:
+            break
+        fact = candidate
+        if len(fact) >= 28:
+            break
+    fact = fact.rstrip("，,；;：: ")
+    if not fact:
+        fact = title
+    generic = bool(re.search(
+        r"(主持召开|召开|举行|发布|印发|公布|通知|意见|办法|会议|部署|审议|学习|调研|会见|讲话|强调|指出)$",
+        fact,
+    )) or len(_comparable(fact)) < 18 or core_fact_repeats_title(fact, title)
+    if generic and len(_comparable(fact)) < 60:
+        if not re.search(r"(未披露|待确认|具体措施|具体内容)", fact):
+            fact += "，原文未披露具体措施"
+    target = "、".join((sectors or [])[:2] or (industries or [])[:2]) or "相关行业"
+    if direction == "利好":
+        impact = f"对{target}偏利好"
+    elif direction == "利空":
+        impact = f"对{target}偏利空"
+    elif direction == "混合":
+        impact = f"对{target}影响分化"
+    else:
+        impact = f"对{target}影响偏中性"
+    tail = f"；{impact}，具体影响幅度待后续验证。"
+    if len(fact) + len(tail) < 50:
+        fact += "，实际影响仍取决于后续执行与基本面"
+    allowed_fact_chars = max(30, max_chars - len(tail) - 1)
+    if len(fact) > allowed_fact_chars:
+        fact = fact[: allowed_fact_chars - 1].rstrip("，,；;、：: ") + "…"
+    core = f"{fact}{tail}"
+    if len(core) > max_chars:
+        core = core[: max_chars - 1].rstrip("，,；;、：: ") + "…"
+    return core
 
 
 def _fallback_logic(direction: str, industries: list[str], matched_keywords: list[str]) -> str:
@@ -303,6 +500,9 @@ def build_rule_analysis(cluster: dict[str, Any], config: AppConfig) -> dict[str,
     direction = detect_direction(text, keywords)
     strength = detect_strength(text, keywords, direction)
     industries, sectors, matched_keywords = detect_industries(text, config)
+    importance = estimate_importance(cluster, config)
+    importance_level = derive_importance_level(importance)
+    sector_impact = derive_sector_impact(importance_level, strength)
     # Rule fallback is deliberately conservative: company names only count in
     # the title; in the body only explicit stock-code contexts count. The AI
     # path can still analyze a company mentioned only in the body.
@@ -335,6 +535,15 @@ def build_rule_analysis(cluster: dict[str, Any], config: AppConfig) -> dict[str,
         confidence = "中"
     else:
         confidence = "低"
+    stock_impact = derive_stock_impact(bool(stocks), sector_impact, confidence)
+    relevance = derive_relevance(importance_level, sector_impact, bool(stocks))
+    driver_source = clean_summary(cluster) or title
+    driver_event = driver_source.split("。", 1)[0].strip()
+    if len(driver_event) > 72:
+        driver_event = driver_event[:71].rstrip("，,；;：: ") + "…"
+    core_fact = fallback_core_fact(
+        cluster, industries=industries, direction=direction, sectors=sectors,
+    )
     return {
         "id": cluster.get("event_cluster_id"),
         "event_cluster_id": cluster.get("event_cluster_id"),
@@ -342,17 +551,24 @@ def build_rule_analysis(cluster: dict[str, Any], config: AppConfig) -> dict[str,
         "source": cluster.get("source") or "",
         "url": cluster.get("url") or "",
         "published_at": cluster.get("published_at") or "",
-        "core_fact": fallback_core_fact(cluster),
-        "importance": estimate_importance(cluster, config),
+        "core_fact": core_fact,
+        "importance": importance,
+        "importance_level": importance_level,
+        "impact_level": derive_impact_level(importance_level, sector_impact),
         "direction": direction,
         "industries": industries,
         "sectors": sectors,
         "stocks": stocks,
         "logic": _fallback_logic(direction, industries, matched_keywords),
-        "strength": strength,
+        "strength": sector_impact,
+        "sector_impact": sector_impact,
+        "stock_impact": stock_impact,
+        "relevance": relevance,
+        "driver_event": driver_event or title,
         "confidence": confidence,
         "risks": _fallback_risks(direction),
         "disclaimer": DISCLAIMER,
         "analysis_mode": "rule",
         "is_degraded": True,
+        "analysis_version": ANALYSIS_VERSION,
     }
