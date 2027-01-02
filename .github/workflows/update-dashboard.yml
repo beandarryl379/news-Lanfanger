@@ -1,6 +1,17 @@
 name: Update finance dashboard
 
 on:
+  push:
+    branches: [main]
+    # Code or config changes deploy immediately. Generated data/site commits made
+    # by this workflow are intentionally excluded to avoid a deploy loop.
+    paths:
+      - "app/**"
+      - "web/**"
+      - "config/**"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/update-dashboard.yml"
   schedule:
     # GitHub Actions uses UTC. 00:00/04:00/10:00/13:00 UTC = 08:00/12:00/18:00/21:00 Beijing.
     - cron: "0 0,4,10,13 * * *"

@@ -14,7 +14,7 @@
 - **当前公网数据**：2027-01-02 15:40（北京时间）；真实 DeepSeek 已接通，最近一次已部署数据含 90 条 AI 解读与 67 条规则摘要（共 157 条）。
 - **AI 状态**：DeepSeek Key 已配置在 GitHub Secrets；批处理、严格 JSON 校验、缓存、额度优先给高重要度条目、校验失败自动降级规则摘要。当前默认模型为 `deepseek-flash`，可用 Variable `DEEPSEEK_MODEL` 覆盖。
 - **企业微信状态**：`WECOM_WEBHOOK_URL` 尚未配置，因此真实微信推送尚未验收。看板更新不受影响；页面页脚的“推送预览”无需 Webhook 即可查看每日总结 Markdown。
-- **定时状态**：GitHub Actions 主 cron 已改为每天 4 个时段；GitHub 的 `schedule` 平台可能延迟数分钟到数小时，工作流另有每小时 `:25` 的漏更补偿检查（已是最新则跳过，只有确实漏更才补跑，避免重复 AI 费用与重复推送）。
+- **定时状态**：GitHub Actions 主 cron 已改为每天 4 个时段；GitHub 的 `schedule` 平台可能延迟数分钟到数小时，工作流另有每小时 `:25` 的漏更补偿检查（已是最新则跳过，只有确实漏更才补跑，避免重复 AI 费用与重复推送）。推送 `app/`、`web/`、`config/`、`tests/`、`requirements.txt` 或工作流文件到 `main` 会自动触发一次更新与部署；工作流自己提交的 `data/`、`site/` 变更不会触发，避免循环。
 - **第二阶段（移动端 App 风格改造）**：截至本文件最后更新，代码和本地验证已完成（`pytest -q` 50 项通过，本地浏览器 48 项界面检查 + 29 项导出/预览检查通过），正在提交/等待 Actions 部署；**公网是否已切到新版，以 Actions 最近一次成功运行和页面实际样式为准**。旧版页面只有“今日重要/早报/晚报/全部资讯”和信息流卡片；新版页面有“今日重要/国内新闻/国际新闻/利好表格”、近 15 日日历和导出按钮。
 
 **已知边界**：
@@ -122,7 +122,7 @@ $env:PYTHONIOENCODING='utf-8'
 
 - 工作流：`.github/workflows/update-dashboard.yml`
 - 主 cron：`0 0,4,10,13 * * *`（UTC）= 北京时间 08:00、12:00、18:00、21:00。
-- 补偿 cron：`25 * * * *`，每小时第 25 分检查 `site/data.json` 的 `generated_at` 是否已覆盖最近应出的时段；已覆盖则跳过，未覆盖才补跑。手动触发始终执行。
+- 补偿 cron：`25 * * * *`，每小时第 25 分检查 `site/data.json` 的 `generated_at` 是否已覆盖最近应出的时段；已覆盖则跳过，未覆盖才补跑。手动触发和代码/配置 push 触发始终执行（push 触发不自动推送企业微信）。
 - 21:00 档若带 Webhook，会自动生成并发送一次“每日总结”；其他三档只更新看板；错过 21:00 但在下一交易日 08:00 前补跑成功，仍会补发；08:00 之后的新档只更新看板，需要补发时用手动 `push=true`。
 - GitHub Actions 的 `schedule` 可能延迟、丢触发或仓库 60 天无活动后被暂停；这是平台限制。看到延迟先打开 Actions 最近一次运行状态；若定时未准点，在 Actions 页面点 **Enable workflow**，或直接手动运行。
 
@@ -233,7 +233,7 @@ events:
 
 ### 回滚到旧版
 
-最简单：在 GitHub Desktop 打开本项目 → **History** → 找到“第二阶段”提交（提交信息以 `feat:` 开头）→ 右键 **Revert commit** → **Push origin**。GitHub Pages 不会因普通 push 自动重新部署（本工作流只由 schedule/workflow_dispatch 触发），所以推送后到 **Actions → Update finance dashboard → Run workflow**，`mode=auto`、`push=false`、`preview=false` 手动生成并部署回旧版。若只改坏了某个配置，单独把该文件改回上一个版本并手动触发即可，不必整包回滚；回滚前可先复制一份 `data/news.db` 与 `config/` 作为备份。
+最简单：在 GitHub Desktop 打开本项目 → **History** → 找到“第二阶段”提交（提交信息以 `feat:` 开头）→ 右键 **Revert commit** → **Push origin**。代码/配置文件的回滚推送会按上面的 `paths` 规则自动触发更新与部署；如果只想恢复看板数据、不重新抓取，也可到 **Actions → Update finance dashboard → Run workflow**，`mode=auto`、`push=false`、`preview=false` 手动生成并部署。若只改坏了某个配置，单独把该文件改回上一个版本并推送即可，不必整包回滚；回滚前可先复制一份 `data/news.db` 与 `config/` 作为备份。
 
 ### 常见问题
 
